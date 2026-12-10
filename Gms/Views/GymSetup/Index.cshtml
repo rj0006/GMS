@@ -23,6 +23,12 @@
                             <div class="col-12 col-md-6"><label for="gs_email" class="form-label">Email</label><input id="gs_email" name="email" type="email" class="form-control" maxlength="200" /></div>
                             <div class="col-12 col-md-4"><label for="gs_city" class="form-label">City</label><input id="gs_city" name="city" class="form-control" maxlength="100" /></div>
                             <div class="col-12 col-md-8"><label for="gs_address" class="form-label">Address</label><input id="gs_address" name="address" class="form-control" maxlength="500" /></div>
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input id="gs_reminders" name="emailReminders" type="checkbox" class="form-check-input" role="switch" />
+                                    <label for="gs_reminders" class="form-check-label">Email members 3 days before and on the day their plan ends</label>
+                                </div>
+                            </div>
                         </div>
                     </fieldset>
                     @if (canEdit)

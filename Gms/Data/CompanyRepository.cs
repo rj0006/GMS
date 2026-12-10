@@ -11,6 +11,7 @@ public class GymProfile
     public string? Address { get; set; }
     public string? City { get; set; }
     public string? LogoPath { get; set; }
+    public bool EmailReminders { get; set; }
 }
 
 public class GymProfileRequest
@@ -25,6 +26,7 @@ public class GymProfileRequest
     public string? Address { get; set; }
     [StringLength(100)]
     public string? City { get; set; }
+    public bool EmailReminders { get; set; }
 }
 
 public class CompanyRepository(IDbSession db)
@@ -33,7 +35,7 @@ public class CompanyRepository(IDbSession db)
     {
         var cn = await db.GetConnectionAsync();
         return await cn.QuerySingleOrDefaultAsync<GymProfile>(
-            "SELECT display_name, phone, email, address, city, logo_path FROM company_profile WHERE tenant_id = @TenantId",
+            "SELECT display_name, phone, email, address, city, logo_path, email_reminders FROM company_profile WHERE tenant_id = @TenantId",
             new { TenantId = tenantId }, db.Transaction);
     }
 
@@ -42,9 +44,9 @@ public class CompanyRepository(IDbSession db)
         var cn = await db.GetConnectionAsync();
         await cn.ExecuteAsync(
             @"UPDATE company_profile SET display_name = @DisplayName, phone = @Phone, email = @Email,
-                     address = @Address, city = @City, modified_by = @ByUserId, modified_at = now()
+                     address = @Address, city = @City, email_reminders = @EmailReminders, modified_by = @ByUserId, modified_at = now()
               WHERE tenant_id = @TenantId",
-            new { TenantId = tenantId, req.DisplayName, req.Phone, req.Email, req.Address, req.City, ByUserId = byUserId }, db.Transaction);
+            new { TenantId = tenantId, req.DisplayName, req.Phone, req.Email, req.Address, req.City, req.EmailReminders, ByUserId = byUserId }, db.Transaction);
     }
 
     // Returns the previous logo path so the caller can delete the old file.
