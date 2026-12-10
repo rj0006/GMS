@@ -37,6 +37,8 @@ var connectionString = config.GetConnectionString("Default")
 DapperConfig.Configure();
 var appDataSource = NpgsqlDataSource.Create(connectionString);
 builder.Services.AddSingleton(appDataSource);
+builder.Services.Configure<SmtpSettings>(config.GetSection(SmtpSettings.Section));
+builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.AddScoped<IDbSession, DbSession>();
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<LookupRepository>();
