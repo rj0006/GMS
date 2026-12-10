@@ -30,7 +30,7 @@
             <i class="bi bi-list" aria-hidden="true"></i>
         </button>
         <a class="tg-topbar-brand" href="~/Dashboard">
-            <img class="tg-brand-img" src="~/img/logo-mark.png" alt="" />
+            <img class="tg-brand-img" src="@(shell.LogoPath ?? Url.Content("~/img/logo-mark.png"))" alt="" />
             <span class="tg-brand-name d-none d-sm-inline">@shell.CompanyName</span>
         </a>
 

@@ -48,8 +48,8 @@ design system) is taken from the TransportGuru project, so both projects stay al
 
 - Login (cookie for the browser, JWT + refresh token for mobile), lockout, rate limits, registration of a new gym (`/register`), change password.
 - Users, Roles and permissions (View/Add/Edit/Delete/Export/Print per module, per-user overrides).
-- Plans (name, days, price). Members (add with plan and first payment in one form, edit, renew, pay dues, history, check-in). Payments list (cancel). Attendance (one-box check-in, blocked when the plan has expired or the member already came today). Dashboard (active, expiring, check-ins, collection, dues).
+- Gym Setup (name, contact details, logo shown in the top bar). Plans (name, days, price). Members (add with plan and first payment in one form, edit, renew, pay dues, history, check-in). Payments list (cancel). Attendance (one-box check-in, blocked when the plan has expired or the member already came today). Dashboard (active, expiring, check-ins, collection, dues).
 
 ## 6. Not built yet (ideas, ask the owner before starting)
 
-Email or SMS reminders for expiring plans · gym profile and logo screen · member photo · trainers and classes · lockers · freeze or pause a plan · printable receipts · reports and CSV export · branches · platform admin panel (`/admin`) · email verification on registration.
+Email or SMS reminders for expiring plans · member photo · trainers and classes · lockers · freeze or pause a plan · printable receipts · reports and CSV export · branches · platform admin panel (`/admin`) · email verification on registration.

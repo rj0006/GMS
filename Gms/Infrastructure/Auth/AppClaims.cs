@@ -17,6 +17,7 @@ public static class AppClaims
 public static class Modules
 {
     public const int Dashboard = 1;
+    public const int GymSetup = 2;
     public const int Users = 3;
     public const int Roles = 4;
     public const int Members = 10;

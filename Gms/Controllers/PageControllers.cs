@@ -66,6 +66,16 @@ public class MembersController : Controller
     }
 }
 
+public class GymSetupController : Controller
+{
+    [CheckPermission(Modules.GymSetup, PermissionAction.View)]
+    public IActionResult Index()
+    {
+        ViewData["Title"] = "Gym Setup";
+        return View();
+    }
+}
+
 public class PlansController : Controller
 {
     [CheckPermission(Modules.Plans, PermissionAction.View)]

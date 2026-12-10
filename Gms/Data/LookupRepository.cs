@@ -25,7 +25,7 @@ public class LookupRepository(IDbSession db)
     {
         var cn = await db.GetConnectionAsync();
         return await cn.QuerySingleOrDefaultAsync<CompanyInfo>(
-            "SELECT display_name, time_zone FROM company_profile WHERE tenant_id = @TenantId",
+            "SELECT display_name, time_zone, logo_path FROM company_profile WHERE tenant_id = @TenantId",
             new { TenantId = tenantId }, db.Transaction);
     }
 }
@@ -34,4 +34,5 @@ public class CompanyInfo
 {
     public string DisplayName { get; set; } = "";
     public string TimeZone { get; set; } = "Asia/Kolkata";
+    public string? LogoPath { get; set; }
 }

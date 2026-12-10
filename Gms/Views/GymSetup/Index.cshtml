@@ -1,0 +1,92 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canEdit = await Perm.HasAsync(Modules.GymSetup, PermissionAction.Edit);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Gym Setup</h1>
+        <p class="tg-page-subtitle">Your gym name, contact details and logo.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-8">
+        <div class="tg-card">
+            <div class="tg-card-header"><h2 class="tg-card-title">Gym details</h2></div>
+            <div class="tg-card-body">
+                <form id="gs_form" novalidate>
+                    <fieldset @(canEdit ? "" : "disabled")>
+                        <div class="row g-2">
+                            <div class="col-12"><label for="gs_name" class="form-label">Gym name *</label><input id="gs_name" name="displayName" class="form-control" maxlength="150" required /></div>
+                            <div class="col-12 col-md-6"><label for="gs_phone" class="form-label">Mobile</label><input id="gs_phone" name="phone" class="form-control" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" /></div>
+                            <div class="col-12 col-md-6"><label for="gs_email" class="form-label">Email</label><input id="gs_email" name="email" type="email" class="form-control" maxlength="200" /></div>
+                            <div class="col-12 col-md-4"><label for="gs_city" class="form-label">City</label><input id="gs_city" name="city" class="form-control" maxlength="100" /></div>
+                            <div class="col-12 col-md-8"><label for="gs_address" class="form-label">Address</label><input id="gs_address" name="address" class="form-control" maxlength="500" /></div>
+                        </div>
+                    </fieldset>
+                    @if (canEdit)
+                    {
+                        <div class="text-end mt-3"><button type="submit" class="btn btn-primary">Save</button></div>
+                    }
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-4">
+        <div class="tg-card">
+            <div class="tg-card-header"><h2 class="tg-card-title">Logo</h2></div>
+            <div class="tg-card-body">
+                <div id="gs_logo"></div>
+                @if (canEdit)
+                {
+                    <div class="form-text mt-2">PNG, JPEG or WEBP, up to 1 MB. Shown in the top bar.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>window.gymSetupPage = { canEdit: @Json.Serialize(canEdit) };</script>
+    <script>
+        (function () {
+            'use strict';
+            const form = document.getElementById('gs_form');
+            let currentLogo = null;
+
+            const logo = TG.imageUpload(document.getElementById('gs_logo'), {
+                readOnly: !window.gymSetupPage.canEdit, maxMb: 1,
+                onChange: async () => {
+                    const file = logo.getFile();
+                    if (file) {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const result = await TG.api('/api/company/logo', { method: 'POST', form: fd });
+                        showLogo(TG.notify(result) ? result.data.logoPath : currentLogo);
+                    } else if (logo.isRemoved()) {
+                        if (!await TG.confirm('Remove the logo?', { okText: 'Remove', okClass: 'btn-danger' })) { showLogo(currentLogo); return; }
+                        showLogo(TG.notify(await TG.api('/api/company/logo', { method: 'DELETE' })) ? null : currentLogo);
+                    }
+                }
+            });
+
+            function showLogo(path) { currentLogo = path; logo.setExisting(path); }
+
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                if (!window.gymSetupPage.canEdit) return;
+                await TG.busy(form.querySelector('[type=submit]'), async () => {
+                    TG.notify(await TG.api('/api/company', { method: 'PUT', body: TG.readForm(form) }));
+                });
+            });
+
+            (async function load() {
+                const result = await TG.api('/api/company');
+                if (!result.success) return;
+                TG.fillForm(form, result.data);
+                showLogo(result.data.logoPath);
+            })();
+        })();
+    </script>
+}

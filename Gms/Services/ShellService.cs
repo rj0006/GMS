@@ -22,6 +22,7 @@ public class MenuNode
 public class ShellModel
 {
     public string CompanyName { get; init; } = "";
+    public string? LogoPath { get; init; }
     public List<MenuNode> Menu { get; init; } = [];
     public string UserName { get; init; } = "";
     public string Role { get; init; } = "";
@@ -49,6 +50,7 @@ public class ShellService(
         return new ShellModel
         {
             CompanyName = company?.DisplayName ?? app.Name,
+            LogoPath = company?.LogoPath,
             Menu = await BuildMenuAsync(items, null, 1, currentPath),
             UserName = me.DisplayName,
             Role = me.Role

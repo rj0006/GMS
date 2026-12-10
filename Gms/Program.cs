@@ -49,6 +49,8 @@ builder.Services.AddScoped<MemberRepository>();
 builder.Services.AddScoped<PaymentRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
 builder.Services.AddScoped<DashboardRepository>();
+builder.Services.AddScoped<CompanyRepository>();
+builder.Services.AddSingleton<FileStorageService>();
 
 // ---- services ----
 builder.Services.AddHttpContextAccessor();
