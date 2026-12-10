@@ -1,0 +1,47 @@
+@using Gms.Services
+@model List<MenuNode>
+@* Side menu (up to 4 levels). Groups use Bootstrap collapse; in the icon rail, level-1 groups open as a flyout. *@
+@{
+    void RenderLevel(List<MenuNode> nodes, int depth)
+    {
+        <ul class="tg-nav" id="tgl-@(nodes.Count > 0 ? nodes[0].Id : 0)">
+            @foreach (var node in nodes)
+            {
+                <li class="tg-nav-item">
+                    @if (node.IsGroup)
+                    {
+                        var targetId = $"tgm-{node.Id}";
+                        <button type="button" class="tg-nav-link tg-nav-toggle@(node.IsOpen ? "" : " collapsed")"
+                                data-bs-toggle="collapse" data-bs-target="#@targetId"
+                                aria-expanded="@(node.IsOpen ? "true" : "false")" aria-controls="@targetId">
+                            @RenderIcon(node, depth)
+                            <span class="tg-nav-text">@node.Title</span>
+                            <i class="bi bi-chevron-right tg-nav-caret" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse@(node.IsOpen ? " show" : "")" id="@targetId" data-bs-parent="#tgl-@nodes[0].Id">
+                            @if (depth == 1)
+                            {
+                                <div class="tg-flyout-title">@node.Title</div>
+                            }
+                            @{ RenderLevel(node.Children, depth + 1); }
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="tg-nav-link@(node.IsActive ? " active" : "")" href="@Url.Content("~" + node.Url)"
+                           data-title="@node.Title" @(node.IsActive ? Html.Raw("aria-current=\"page\"") : null)>
+                            @RenderIcon(node, depth)
+                            <span class="tg-nav-text">@node.Title</span>
+                        </a>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    Microsoft.AspNetCore.Html.IHtmlContent RenderIcon(MenuNode node, int depth) =>
+        !string.IsNullOrEmpty(node.Icon)
+            ? Html.Raw($"<i class=\"bi {System.Net.WebUtility.HtmlEncode(node.Icon)} tg-nav-icon\" aria-hidden=\"true\"></i>")
+            : Html.Raw("<span class=\"tg-nav-dot\" aria-hidden=\"true\"></span>");
+}
+@{ RenderLevel(Model, 1); }

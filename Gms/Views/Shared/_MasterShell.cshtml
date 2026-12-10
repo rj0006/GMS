@@ -1,0 +1,34 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var moduleId = (int)ViewData["ModuleId"]!;
+    var canAdd = await Perm.HasAsync(moduleId, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(moduleId, PermissionAction.Edit);
+    var canPrint = await Perm.HasAsync(moduleId, PermissionAction.Print);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">@ViewData["Title"]</h1>
+        <p class="tg-page-subtitle">@ViewData["Subtitle"]</p>
+    </div>
+    <div class="tg-page-actions">
+        @if (canAdd)
+        {
+            <button id="m_add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add @ViewData["Entity"]</button>
+        }
+    </div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="m_search" type="search" class="form-control" placeholder="Search…" aria-label="Search" />
+        </div>
+    </div>
+</div>
+
+<div id="m_list"></div>
+<div id="m_modalHost"></div>
+
+<script>window.masterPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit), canPrint: @Json.Serialize(canPrint) };</script>

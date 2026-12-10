@@ -1,0 +1,62 @@
+@inject Gms.Infrastructure.Auth.ICurrentUser CurrentUser
+@{
+    var firstName = CurrentUser.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Welcome, @firstName</h1>
+        <p class="tg-page-subtitle">A quick look at your gym today.</p>
+    </div>
+    <div class="tg-page-actions">
+        <a class="btn btn-light" href="~/Attendance"><i class="bi bi-calendar-check me-1"></i>Check-in</a>
+        <a class="btn btn-primary" href="~/Members?add=1"><i class="bi bi-person-plus me-1"></i>Add member</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3" id="d_stats"></div>
+
+<div class="row g-3">
+    <div class="col-12 col-xl-6">
+        <div class="tg-card h-100">
+            <div class="tg-card-header"><h2 class="tg-card-title">Expiring soon</h2><a class="small" href="~/Members">All members</a></div>
+            <div id="w_expiring"></div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-6">
+        <div class="tg-card h-100">
+            <div class="tg-card-header"><h2 class="tg-card-title">Pending dues</h2><a class="small" href="~/Members">All members</a></div>
+            <div id="w_dues"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const stat = (label, value, meta, icon, tone, href) => `<div class="col-12 col-sm-6 col-xl-3"><div class="tg-card h-100"><a class="tg-stat text-decoration-none text-reset" href="${href}">
+                <div><div class="tg-stat-label">${label}</div><div class="tg-stat-value">${value}</div><div class="tg-stat-meta">${meta}</div></div>
+                <span class="tg-stat-icon tg-soft-${tone}"><i class="bi ${icon}"></i></span></a></div></div>`;
+
+            const stats = document.getElementById('d_stats');
+            TG.widget(stats, '/api/dashboard/summary', s => {
+                stats.innerHTML = '';
+                return stat('Active members', s.activeMembers, `${s.totalMembers} in total`, 'bi-people', 'primary', '/Members?status=ACTIVE') +
+                    stat('Expiring in 7 days', s.expiringSoon, `${s.expired} already expired`, 'bi-hourglass-split', 'warning', '/Members?status=EXPIRING') +
+                    stat('Check-ins today', s.todayCheckIns, 'Members who came today', 'bi-calendar-check', 'success', '/Attendance') +
+                    stat('Collected today', TG.formatINR(s.todayCollection), `${TG.formatINR(s.monthCollection)} this month`, 'bi-cash-coin', 'purple', '/Payments');
+            });
+
+            const contact = (id, name, mobile) => `<a class="fw-medium" href="/Members?open=${id}">${TG.esc(name)}</a><div class="small text-muted">${TG.esc(mobile)}</div>`;
+            const table = (head, rows) => rows.length === 0
+                ? '<div class="tg-empty"><i class="bi bi-check2-circle"></i>Nothing to show.</div>'
+                : `<div class="tg-table-wrap"><table class="table tg-table mb-0"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+
+            TG.widget(document.getElementById('w_expiring'), '/api/dashboard/expiring', rows => table('<th>Member</th><th>Ends on</th><th>Days</th>',
+                rows.map(r => `<tr><td>${contact(r.id, r.name, r.mobile)}</td><td>${TG.formatDate(r.endDate)}</td>
+                    <td><span class="tg-badge tg-soft-${r.daysLeft < 0 ? 'danger' : 'warning'}">${r.daysLeft < 0 ? 'Expired' : r.daysLeft + ' left'}</span></td></tr>`)));
+
+            TG.widget(document.getElementById('w_dues'), '/api/dashboard/dues', rows => table('<th>Member</th><th class="text-end">Due</th>',
+                rows.map(r => `<tr><td>${contact(r.id, r.name, r.mobile)}</td><td class="text-end">${TG.formatINR(r.due)}</td></tr>`)));
+        })();
+    </script>
+}

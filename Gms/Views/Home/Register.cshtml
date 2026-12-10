@@ -1,0 +1,40 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["AuthAside"] = "tenant";
+}
+<h1 class="mb-1">Register your gym</h1>
+<p class="text-muted mb-4">Your email becomes your login.</p>
+
+<form id="reg_form" novalidate>
+    <div class="row g-2 mb-3">
+        <div class="col-12"><label for="reg_gym" class="form-label">Gym name *</label><input id="reg_gym" name="gymName" class="form-control" maxlength="150" autocomplete="organization" required autofocus /></div>
+        <div class="col-12 col-md-6"><label for="reg_name" class="form-label">Your name *</label><input id="reg_name" name="contactName" class="form-control" maxlength="100" autocomplete="name" required /></div>
+        <div class="col-12 col-md-6"><label for="reg_mobile" class="form-label">Mobile *</label><input id="reg_mobile" name="mobile" class="form-control" maxlength="10" inputmode="numeric" pattern="[6-9][0-9]{9}" autocomplete="tel" required /></div>
+        <div class="col-12"><label for="reg_email" class="form-label">Email (your login) *</label><input id="reg_email" name="email" type="email" class="form-control" maxlength="200" autocomplete="email" required /></div>
+        <div class="col-12">
+            <label for="reg_password" class="form-label">Password *</label>
+            <input id="reg_password" name="password" type="password" class="form-control" autocomplete="new-password" required />
+            <div class="form-text">At least 8 characters with a letter and a digit.</div>
+        </div>
+    </div>
+    <div id="reg_error" class="alert alert-danger py-2 small d-none" role="alert"></div>
+    <button id="reg_submit" type="submit" class="btn btn-primary w-100 py-2">Create my account</button>
+</form>
+<p class="text-center small text-muted mt-4 mb-0">Already have an account? <a href="/login">Sign in</a></p>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('reg_form'), box = document.getElementById('reg_error');
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                box.classList.add('d-none');
+                await TG.busy(document.getElementById('reg_submit'), async () => {
+                    const result = await TG.api('/api/auth/signup', { method: 'POST', body: TG.readForm(form) });
+                    if (result.success) { location.href = result.data.redirectUrl; return; }
+                    if (!result.serverError) { box.textContent = result.message || 'Registration failed.'; box.classList.remove('d-none'); }
+                });
+            });
+        })();
+    </script>
+}

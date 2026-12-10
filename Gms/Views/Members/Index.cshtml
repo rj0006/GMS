@@ -1,0 +1,266 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.Members, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.Members, PermissionAction.Edit);
+    var canPay = await Perm.HasAsync(Modules.Payments, PermissionAction.Add);
+    var canCheckIn = await Perm.HasAsync(Modules.Attendance, PermissionAction.Add);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Members</h1>
+        <p class="tg-page-subtitle">Join, renew and collect fees from one place.</p>
+    </div>
+    <div class="tg-page-actions">
+        @if (canAdd)
+        {
+            <button id="mem_add" type="button" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add member</button>
+        }
+    </div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="mem_search" type="search" class="form-control" placeholder="Search name, mobile or number…" aria-label="Search" />
+        </div>
+        <select id="mem_status" class="form-select" aria-label="Filter" style="width:auto">
+            <option value="">All members</option>
+            <option value="ACTIVE">Active</option>
+            <option value="EXPIRING">Expiring in 7 days</option>
+            <option value="EXPIRED">Expired</option>
+            <option value="DUE">Has dues</option>
+        </select>
+    </div>
+</div>
+<div id="mem_list"></div>
+
+@* Add / edit member (the plan and payment sections show only when adding) *@
+<div class="modal fade" id="mem_modal" tabindex="-1" aria-labelledby="mem_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="mem_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="mem_title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6"><label for="mem_name" class="form-label">Name *</label><input id="mem_name" name="name" class="form-control" maxlength="100" required /></div>
+                    <div class="col-12 col-md-6"><label for="mem_mobile" class="form-label">Mobile *</label><input id="mem_mobile" name="mobile" class="form-control" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" required /></div>
+                    <div class="col-6 col-md-3"><label for="mem_gender" class="form-label">Gender</label>
+                        <select id="mem_gender" name="gender" class="form-select"><option value="">-</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></div>
+                    <div class="col-6 col-md-3"><label for="mem_birth" class="form-label">Date of birth</label><input id="mem_birth" name="birthDate" type="date" class="form-control" /></div>
+                    <div class="col-12 col-md-6"><label for="mem_email" class="form-label">Email</label><input id="mem_email" name="email" type="email" class="form-control" maxlength="200" /></div>
+                    <div class="col-12"><label for="mem_notes" class="form-label">Notes</label><input id="mem_notes" name="notes" class="form-control" maxlength="500" /></div>
+                    <div class="col-12 d-none" id="mem_activeBox"><div class="form-check form-switch"><input id="mem_active" name="isActive" type="checkbox" class="form-check-input" role="switch" /><label for="mem_active" class="form-check-label">Active</label></div></div>
+                </div>
+                <div id="mem_planSection" class="mt-3">
+                    <div class="tg-form-section-title">First plan and payment (optional)</div>
+                    <div class="row g-3" id="mem_planFields"></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="mem_save" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+@* Renew (also used for the first plan) *@
+<div class="modal fade" id="ren_modal" tabindex="-1" aria-labelledby="ren_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="ren_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="ren_title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><div class="row g-3" id="ren_fields"></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="ren_save" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+@* Take a payment against the balance due *@
+<div class="modal fade" id="pay_modal" tabindex="-1" aria-labelledby="pay_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="pay_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="pay_title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6"><label for="pay_amount" class="form-label">Amount *</label><input id="pay_amount" name="amount" type="number" min="0.01" step="0.01" data-type="number" class="form-control" required /></div>
+                    <div class="col-12 col-md-6"><label for="pay_mode" class="form-label">Mode *</label><select id="pay_mode" name="mode" class="form-select"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></div>
+                    <div class="col-12"><label for="pay_ref" class="form-label">Reference no.</label><input id="pay_ref" name="referenceNo" class="form-control" maxlength="100" /></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="pay_save" type="submit" class="btn btn-primary">Save payment</button></div>
+        </form>
+    </div>
+</div>
+
+@* History *@
+<div class="modal fade" id="his_modal" tabindex="-1" aria-labelledby="his_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="his_title"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body" id="his_body"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+            const page = @Json.Serialize(new { canAdd, canEdit, canPay, canCheckIn });
+            const $ = id => document.getElementById(id);
+            const qs = new URLSearchParams(location.search);
+            if (qs.get('status')) $('mem_status').value = qs.get('status');
+
+            const statusBadge = r => ({ ACTIVE: '<span class="tg-badge tg-soft-success">Active</span>', EXPIRED: '<span class="tg-badge tg-soft-danger">Expired</span>' })[r.status]
+                || '<span class="tg-badge tg-soft-info">No plan</span>';
+
+            const list = TG.list({
+                container: '#mem_list', url: '/api/members', searchInput: '#mem_search', sortBy: 'memberNo', sortDir: 'desc',
+                params: () => ({ status: $('mem_status').value }),
+                cardTitle: r => `<a href="#" data-his="${r.id}">${TG.esc(r.name)}</a>`,
+                columns: [
+                    { key: 'memberNo', title: 'No.', sortable: true, card: false },
+                    { key: 'name', title: 'Member', sortable: true, card: false, render: r => `<a href="#" data-his="${r.id}" class="fw-medium">${TG.esc(r.name)}</a>${r.isActive ? '' : ' <span class="tg-badge tg-soft-danger">Inactive</span>'}<div class="small text-muted">${TG.esc(r.mobile)}</div>` },
+                    { key: 'planName', title: 'Plan', render: r => TG.esc(r.planName || '') },
+                    { key: 'endDate', title: 'Ends on', sortable: true, render: r => r.endDate ? TG.formatDate(r.endDate) : '' },
+                    { key: 'status', title: 'Status', render: statusBadge },
+                    { key: 'due', title: 'Due', sortable: true, className: 'text-end', render: r => r.due > 0 ? `<span class="text-danger fw-medium">${TG.formatINR(r.due)}</span>` : '' }
+                ],
+                actions: r => {
+                    let h = '';
+                    if (page.canEdit && r.isActive) h += `<button type="button" class="btn btn-primary btn-sm" data-renew="${r.id}"><i class="bi bi-arrow-repeat"></i> ${r.status === 'NONE' ? 'Add plan' : 'Renew'}</button> `;
+                    if (page.canPay && r.due > 0) h += `<button type="button" class="btn btn-light btn-sm" data-pay="${r.id}" data-due="${r.due}"><i class="bi bi-cash"></i> Pay</button> `;
+                    if (page.canCheckIn && r.isActive) h += `<button type="button" class="btn btn-light btn-sm" data-checkin="${r.id}"><i class="bi bi-check2-circle"></i> Check-in</button> `;
+                    if (page.canEdit) h += `<button type="button" class="btn btn-light btn-sm" data-edit="${r.id}"><i class="bi bi-pencil"></i> Edit</button>`;
+                    return h;
+                }
+            });
+            $('mem_status').addEventListener('change', () => list.reload());
+
+            // plan, discount, paid now and mode: shared by "add member" and "renew"
+            let plans = [];
+            const money = (name, label, min = 0) => `<div class="col-6"><label class="form-label">${label}</label><input name="${name}" type="number" min="${min}" step="0.01" data-type="number" class="form-control" value="0"></div>`;
+            const planFields = (prefix, withStart) => `
+                <div class="col-12"><label class="form-label">Plan${prefix === 'ren' ? ' *' : ''}</label>
+                    <select name="planId" data-type="number" class="form-select" ${prefix === 'ren' ? 'required' : ''}><option value="">${prefix === 'ren' ? 'Select plan…' : 'No plan now'}</option>
+                    ${plans.map(p => `<option value="${p.id}" data-price="${p.price}">${TG.esc(p.name)} · ${p.durationDays} days · ${TG.formatINR(p.price)}</option>`).join('')}</select></div>
+                <div class="col-12"><label class="form-label">Start date</label><input name="startDate" type="date" class="form-control"><div class="form-text">Leave empty to start today, or after the current plan ends.</div></div>
+                ${money('discount', 'Discount')}${money('amountPaid', 'Paid now')}
+                <div class="col-6"><label class="form-label">Mode</label><select name="mode" class="form-select"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></div>
+                <div class="col-6"><label class="form-label">Reference no.</label><input name="referenceNo" class="form-control" maxlength="100"></div>
+                <div class="col-12"><div class="small text-muted" data-net></div></div>`;
+            const wireNet = box => {
+                const sel = box.querySelector('[name=planId]'), disc = box.querySelector('[name=discount]'), paid = box.querySelector('[name=amountPaid]'), out = box.querySelector('[data-net]');
+                const calc = (fillPaid) => {
+                    const price = Number(sel.selectedOptions[0]?.dataset.price || 0), net = Math.max(0, price - Number(disc.value || 0));
+                    out.textContent = price ? `Fee to pay: ${TG.formatINR(net)}` : '';
+                    if (fillPaid) paid.value = net;
+                };
+                sel.addEventListener('change', () => calc(true));
+                disc.addEventListener('input', () => calc(true));
+            };
+            const loadPlans = async () => { plans = (await TG.api('/api/plans/options')).data || []; };
+
+            // ---- add / edit member ----
+            const memForm = $('mem_form'), memModal = new bootstrap.Modal($('mem_modal'));
+            let editing = null;
+            async function openMember(id) {
+                editing = id;
+                $('mem_title').textContent = id ? 'Edit member' : 'Add member';
+                $('mem_planSection').classList.toggle('d-none', !!id);
+                $('mem_activeBox').classList.toggle('d-none', !id);
+                let data = { isActive: true };
+                if (id) {
+                    const r = await TG.api(`/api/members/${id}`);
+                    if (!r.success) { TG.notify(r); return; }
+                    data = r.data;
+                } else {
+                    await loadPlans();
+                    $('mem_planFields').innerHTML = planFields('mem');
+                    wireNet($('mem_planFields'));
+                }
+                TG.fillForm(memForm, data);
+                if (!id) { const f = $('mem_planFields'); f.querySelector('[name=discount]').value = 0; f.querySelector('[name=amountPaid]').value = 0; f.querySelector('[name=mode]').value = 'CASH'; }
+                memModal.show();
+            }
+            memForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                const data = TG.readForm(memForm);
+                await TG.busy($('mem_save'), async () => {
+                    const result = editing
+                        ? await TG.api(`/api/members/${editing}`, { method: 'PUT', body: data })
+                        : await TG.api('/api/members', { method: 'POST', body: data });
+                    if (TG.notify(result)) { memModal.hide(); list.reload(); }
+                });
+            });
+            if ($('mem_add')) $('mem_add').addEventListener('click', () => openMember(null));
+
+            // ---- renew ----
+            const renForm = $('ren_form'), renModal = new bootstrap.Modal($('ren_modal'));
+            let renewing = null;
+            async function openRenew(id, name) {
+                renewing = id;
+                await loadPlans();
+                $('ren_title').textContent = 'Plan for ' + name;
+                $('ren_fields').innerHTML = planFields('ren');
+                wireNet($('ren_fields'));
+                renModal.show();
+            }
+            renForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('ren_save'), async () => {
+                    const result = await TG.api(`/api/members/${renewing}/renew`, { method: 'POST', body: TG.readForm(renForm) });
+                    if (TG.notify(result)) { renModal.hide(); list.reload(); }
+                });
+            });
+
+            // ---- pay ----
+            const payForm = $('pay_form'), payModal = new bootstrap.Modal($('pay_modal'));
+            let paying = null;
+            payForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('pay_save'), async () => {
+                    const result = await TG.api(`/api/members/${paying}/pay`, { method: 'POST', body: TG.readForm(payForm) });
+                    if (TG.notify(result)) { payModal.hide(); list.reload(); }
+                });
+            });
+
+            // ---- history ----
+            const hisModal = new bootstrap.Modal($('his_modal'));
+            async function openHistory(id) {
+                const r = await TG.api(`/api/members/${id}/history`);
+                if (!r.success) { TG.notify(r); return; }
+                const { member: m, due, memberships, payments } = r.data;
+                $('his_title').textContent = `${m.name} · No. ${m.memberNo}`;
+                const table = (head, rows) => rows.length ? `<div class="tg-table-wrap"><table class="table tg-table mb-0"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<div class="text-muted small">Nothing yet.</div>';
+                $('his_body').innerHTML = `
+                    <div class="mb-3 small text-muted">${TG.esc(m.mobile)}${m.email ? ' · ' + TG.esc(m.email) : ''} · Joined ${TG.formatDate(m.joinDate)}${due > 0 ? ` · <span class="text-danger fw-medium">Due ${TG.formatINR(due)}</span>` : ''}</div>
+                    <div class="tg-form-section-title">Plans</div>
+                    ${table('<th>Plan</th><th>From</th><th>To</th><th class="text-end">Fee</th>', memberships.map(x => `<tr><td>${TG.esc(x.planName)}</td><td>${TG.formatDate(x.startDate)}</td><td>${TG.formatDate(x.endDate)}</td><td class="text-end">${TG.formatINR(x.price - x.discount)}</td></tr>`))}
+                    <div class="tg-form-section-title mt-3">Payments</div>
+                    ${table('<th>Receipt</th><th>Date</th><th>Mode</th><th class="text-end">Amount</th>', payments.map(x => `<tr><td>${x.receiptNo}</td><td>${TG.formatDate(x.paidOn)}</td><td>${TG.esc(x.mode)}</td><td class="text-end">${x.isCancelled ? `<s class="text-muted">${TG.formatINR(x.amount)}</s>` : TG.formatINR(x.amount)}</td></tr>`))}`;
+                hisModal.show();
+            }
+
+            // ---- row actions ----
+            const nameOf = btn => btn.closest('tr, .tg-list-card')?.querySelector('[data-his]')?.textContent || 'member';
+            $('mem_list').addEventListener('click', async e => {
+                const t = e.target.closest('[data-his],[data-renew],[data-pay],[data-checkin],[data-edit]');
+                if (!t) return;
+                e.preventDefault();
+                if (t.dataset.his) openHistory(t.dataset.his);
+                else if (t.dataset.renew) openRenew(t.dataset.renew, nameOf(t));
+                else if (t.dataset.edit) openMember(Number(t.dataset.edit));
+                else if (t.dataset.pay) {
+                    paying = t.dataset.pay;
+                    $('pay_title').textContent = 'Payment from ' + nameOf(t);
+                    TG.fillForm(payForm, { amount: t.dataset.due, mode: 'CASH' });
+                    payModal.show();
+                } else if (t.dataset.checkin) {
+                    TG.notify(await TG.api('/api/attendance/check-in', { method: 'POST', body: { memberId: Number(t.dataset.checkin) } }), 'Checked in');
+                }
+            });
+
+            if (qs.get('add') && page.canAdd) openMember(null);
+            if (Number(qs.get('open'))) openHistory(Number(qs.get('open')));
+        })();
+    </script>
+}

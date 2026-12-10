@@ -1,0 +1,53 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canCancel = await Perm.HasAsync(Modules.Payments, PermissionAction.Delete);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Payments</h1>
+        <p class="tg-page-subtitle">Every receipt. To take a payment, use Pay on the member.</p>
+    </div>
+    <div class="tg-page-actions"><span class="fw-semibold" id="pay_total"></span></div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="pay_search" type="search" class="form-control" placeholder="Search name, mobile or receipt…" aria-label="Search" />
+        </div>
+        <input id="pay_from" type="date" class="form-control" aria-label="From date" />
+        <input id="pay_to" type="date" class="form-control" aria-label="To date" />
+    </div>
+</div>
+<div id="pay_list"></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const canCancel = @Json.Serialize(canCancel);
+            TG.dateRange(document.getElementById('pay_from'), document.getElementById('pay_to'));
+            const list = TG.list({
+                container: '#pay_list', url: '/api/payments', searchInput: '#pay_search', fromDate: '#pay_from', toDate: '#pay_to',
+                sortBy: 'receiptNo', sortDir: 'desc',
+                cardTitle: r => `Receipt ${r.receiptNo}`,
+                onLoad: p => { document.getElementById('pay_total').textContent = 'Total: ' + TG.formatINR(p.summary ? p.summary.total : 0); },
+                columns: [
+                    { key: 'receiptNo', title: 'Receipt', sortable: true, card: false },
+                    { key: 'paidOn', title: 'Date', sortable: true, render: r => TG.formatDate(r.paidOn) },
+                    { key: 'memberName', title: 'Member', sortable: true, render: r => `${TG.esc(r.memberName)}<div class="small text-muted">${TG.esc(r.mobile)}</div>` },
+                    { key: 'amount', title: 'Amount', sortable: true, className: 'text-end', render: r => r.isCancelled ? `<s class="text-muted">${TG.formatINR(r.amount)}</s>` : TG.formatINR(r.amount) },
+                    { key: 'mode', title: 'Mode', render: r => TG.esc(r.mode) + (r.referenceNo ? `<div class="small text-muted">${TG.esc(r.referenceNo)}</div>` : '') },
+                    { key: 'isCancelled', title: 'Status', render: r => r.isCancelled ? '<span class="tg-badge tg-soft-danger">Cancelled</span>' : '<span class="tg-badge tg-soft-success">Received</span>' }
+                ],
+                actions: r => canCancel && !r.isCancelled ? `<button type="button" class="btn btn-light btn-sm" data-cancel="${r.id}"><i class="bi bi-x-circle"></i> Cancel</button>` : ''
+            });
+            document.getElementById('pay_list').addEventListener('click', async e => {
+                const b = e.target.closest('[data-cancel]');
+                if (!b || !await TG.confirm('Cancel this payment? The amount becomes due again.', { okText: 'Cancel payment', okClass: 'btn-danger' })) return;
+                if (TG.notify(await TG.api(`/api/payments/${b.dataset.cancel}/cancel`, { method: 'POST', body: {} }), 'Done')) list.reload();
+            });
+        })();
+    </script>
+}

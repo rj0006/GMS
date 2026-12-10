@@ -1,0 +1,212 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.Roles, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.Roles, PermissionAction.Edit);
+    var canDelete = await Perm.HasAsync(Modules.Roles, PermissionAction.Delete);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Roles &amp; Permissions</h1>
+        <p class="tg-page-subtitle">What each role can view, add, edit, delete, export and print.</p>
+    </div>
+    <div class="tg-page-actions">
+        @if (canAdd)
+        {
+            <button id="roles_add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add role</button>
+        }
+    </div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="roles_search" type="search" class="form-control" placeholder="Search roles…" aria-label="Search roles" />
+        </div>
+    </div>
+</div>
+
+<div id="roles_list"></div>
+
+<div class="modal fade" id="roleModal" tabindex="-1" aria-labelledby="roleModal_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="roleForm" novalidate>
+            <div class="modal-header">
+                <h5 class="modal-title" id="roleModal_title">Role</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="roleForm_systemNote" class="alert alert-info py-2 small d-none">
+                    The Admin role always has full access to everything and cannot be changed.
+                </div>
+                <fieldset id="roleForm_fields">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-5">
+                            <label for="roleForm_name" class="form-label">Role name *</label>
+                            <input id="roleForm_name" name="name" class="form-control" maxlength="100" required />
+                        </div>
+                        <div class="col-12 col-md-7">
+                            <label for="roleForm_description" class="form-label">Description</label>
+                            <input id="roleForm_description" name="description" class="form-control" maxlength="500" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input id="roleForm_isActive" name="isActive" type="checkbox" class="form-check-input" />
+                                <label for="roleForm_isActive" class="form-check-label">Active</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm tg-perm-grid mb-0">
+                            <thead><tr><th>Module</th><th>View</th><th>Add</th><th>Edit</th><th>Delete</th><th>Export</th><th>Print</th><th>All</th></tr></thead>
+                            <tbody id="roleForm_perms"></tbody>
+                        </table>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button id="roleForm_save" type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        window.rolesPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit), canDelete: @Json.Serialize(canDelete) };
+    </script>
+    <script>
+        // Roles page: list, add/edit role with its permission grid, delete unused roles.
+        (function () {
+            'use strict';
+
+            const { canAdd, canEdit, canDelete } = window.rolesPage;
+            const ACTIONS = ['view', 'add', 'edit', 'delete', 'export', 'print'];
+            const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+            const form = document.getElementById('roleForm');
+            const modal = new bootstrap.Modal(document.getElementById('roleModal'));
+            const permBody = document.getElementById('roleForm_perms');
+            const saveBtn = document.getElementById('roleForm_save');
+            let modules = [];
+            let editingId = null;
+
+            const list = TG.list({
+                container: '#roles_list',
+                url: '/api/roles',
+                searchInput: '#roles_search',
+                sortBy: 'name',
+                columns: [
+                    { key: 'name', title: 'Role', sortable: true, card: false,
+                      render: r => TG.esc(r.name) + (r.isSystem ? ' <span class="tg-badge tg-soft-primary">System</span>' : '') },
+                    { key: 'description', title: 'Description' },
+                    { key: 'userCount', title: 'Users', sortable: true },
+                    { key: 'isActive', title: 'Status', sortable: true,
+                      render: r => r.isActive ? '<span class="tg-badge tg-soft-success">Active</span>' : '<span class="tg-badge tg-soft-danger">Inactive</span>' }
+                ],
+                cardTitle: r => TG.esc(r.name) + (r.isSystem ? ' <span class="tg-badge tg-soft-primary">System</span>' : ''),
+                actions: r => [
+                    `<button type="button" class="btn btn-light btn-sm" data-act="open" data-id="${r.id}">${canEdit && !r.isSystem ? 'Edit' : 'View'}</button>`,
+                    canDelete && !r.isSystem ? `<button type="button" class="btn btn-light btn-sm text-danger" data-act="delete" data-id="${r.id}">Delete</button>` : ''
+                ].join(' ')
+            });
+
+            async function ensureModules() {
+                if (modules.length) return true;
+                const result = await TG.api('/api/lookups/modules');
+                if (!result.success) return false;
+                modules = result.data;
+                return true;
+            }
+
+            function renderGrid(perms, allOn) {
+                const map = Object.fromEntries((perms || []).map(p => [p.moduleId, p]));
+                permBody.innerHTML = modules.map(m => `<tr data-module="${m.id}"><td>${TG.esc(m.name)}</td>` +
+                    ACTIONS.map(a => {
+                        const on = allOn || (map[m.id] && map[m.id]['can' + cap(a)]);
+                        return `<td><input type="checkbox" class="form-check-input" data-action="${a}" aria-label="${cap(a)} ${TG.esc(m.name)}"${on ? ' checked' : ''}></td>`;
+                    }).join('') +
+                    `<td><input type="checkbox" class="form-check-input" data-all aria-label="All ${TG.esc(m.name)}"${allOn ? ' checked' : ''}></td></tr>`).join('');
+            }
+
+            async function openRole(id) {
+                if (!await ensureModules()) return;
+                editingId = id;
+                let role = { isActive: true, isSystem: false };
+                let perms = [];
+                if (id) {
+                    const result = await TG.api(`/api/roles/${id}`);
+                    if (!result.success) { TG.notify(result); return; }
+                    role = result.data.role;
+                    perms = result.data.permissions;
+                }
+                const readOnly = role.isSystem || (id ? !canEdit : !canAdd);
+                document.getElementById('roleModal_title').textContent = id ? (readOnly ? 'Role' : 'Edit role') : 'Add role';
+                document.getElementById('roleForm_systemNote').classList.toggle('d-none', !role.isSystem);
+                document.getElementById('roleForm_fields').disabled = readOnly;
+                saveBtn.classList.toggle('d-none', readOnly);
+                TG.fillForm(form, role);
+                renderGrid(perms, role.isSystem);
+                modal.show();
+            }
+
+            // "All" ticks every action in its row; ticking Add/Edit/... also ticks View.
+            permBody.addEventListener('change', e => {
+                const row = e.target.closest('tr');
+                if (e.target.matches('[data-all]')) {
+                    row.querySelectorAll('[data-action]').forEach(cb => { cb.checked = e.target.checked; });
+                } else if (e.target.checked && e.target.dataset.action !== 'view') {
+                    row.querySelector('[data-action="view"]').checked = true;
+                } else if (!e.target.checked && e.target.dataset.action === 'view') {
+                    row.querySelectorAll('[data-action]').forEach(cb => { cb.checked = false; });
+                }
+                row.querySelector('[data-all]').checked = [...row.querySelectorAll('[data-action]')].every(cb => cb.checked);
+            });
+
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                const data = TG.readForm(form);
+                if (!data.name) {
+                    showToast('Please check', 'Role name is required.', 'bg-warning text-dark');
+                    return;
+                }
+                const body = {
+                    name: data.name,
+                    description: data.description,
+                    isActive: data.isActive,
+                    permissions: [...permBody.querySelectorAll('tr[data-module]')].map(tr => {
+                        const p = { moduleId: Number(tr.dataset.module) };
+                        tr.querySelectorAll('[data-action]').forEach(cb => { p['can' + cap(cb.dataset.action)] = cb.checked; });
+                        return p;
+                    })
+                };
+                await TG.busy(saveBtn, async () => {
+                    const result = editingId
+                        ? await TG.api(`/api/roles/${editingId}`, { method: 'PUT', body })
+                        : await TG.api('/api/roles', { method: 'POST', body });
+                    if (TG.notify(result)) {
+                        modal.hide();
+                        list.reload();
+                    }
+                });
+            });
+
+            document.getElementById('roles_list').addEventListener('click', async e => {
+                const btn = e.target.closest('[data-act]');
+                if (!btn) return;
+                const id = Number(btn.dataset.id);
+                if (btn.dataset.act === 'open') {
+                    openRole(id);
+                } else if (btn.dataset.act === 'delete') {
+                    const row = list.find(id);
+                    if (!await TG.confirm(`Delete the role "${row ? row.name : ''}"?`, { okText: 'Delete', okClass: 'btn-danger' })) return;
+                    if (TG.notify(await TG.api(`/api/roles/${id}`, { method: 'DELETE' }))) list.reload();
+                }
+            });
+
+            if (canAdd) document.getElementById('roles_add').addEventListener('click', () => openRole(null));
+        })();
+    </script>
+}

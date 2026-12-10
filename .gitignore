@@ -1,0 +1,30 @@
+bin/
+obj/
+.vs/
+*.user
+
+# Local-only / secret material
+**/App_Data/
+**/*.local.txt
+**/appsettings.Local.json
+**/wwwroot/uploads/
+
+
+# Visual Studio and build output
+*.suo
+*.userprefs
+*.rsuser
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+publish/
+PublishProfiles/
+*.pubxml.user
+TestResults/
+*.log
+*.tmp
+*.cache
+.vscode/
+.idea/
+Thumbs.db

@@ -1,0 +1,72 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.Attendance, PermissionAction.Add);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Attendance</h1>
+        <p class="tg-page-subtitle">Type a name, mobile or member number and check in.</p>
+    </div>
+</div>
+
+@if (canAdd)
+{
+    <div class="tg-card mb-3">
+        <div class="tg-card-body">
+            <form id="att_form" class="row g-2 align-items-end" novalidate>
+                <div class="col-12 col-md-6 col-xl-4">
+                    <label for="att_text" class="form-label">Member *</label>
+                    <input id="att_text" class="form-control" placeholder="Name, mobile or number" required autofocus />
+                    <input type="hidden" id="att_member" name="memberId" data-type="number" />
+                </div>
+                <div class="col-auto"><button id="att_go" type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Check in</button></div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="att_search" type="search" class="form-control" placeholder="Search…" aria-label="Search" />
+        </div>
+        <input id="att_from" type="date" class="form-control" aria-label="From date" />
+        <input id="att_to" type="date" class="form-control" aria-label="To date" />
+    </div>
+</div>
+<div id="att_list"></div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const from = document.getElementById('att_from'), to = document.getElementById('att_to');
+            const today = TG.today();
+            from.value = today; to.value = today;
+            const list = TG.list({
+                container: '#att_list', url: '/api/attendance', searchInput: '#att_search', fromDate: from, toDate: to,
+                cardTitle: r => TG.esc(r.memberName),
+                columns: [
+                    { key: 'checkIn', title: 'Time', render: r => TG.formatDateTime(r.checkIn) },
+                    { key: 'memberNo', title: 'No.', card: false },
+                    { key: 'memberName', title: 'Member', card: false, render: r => TG.esc(r.memberName) },
+                    { key: 'mobile', title: 'Mobile' }
+                ]
+            });
+
+            const form = document.getElementById('att_form');
+            if (!form) return;
+            const text = document.getElementById('att_text'), id = document.getElementById('att_member');
+            const ac = TG.autoComplete(text, id, '/api/members/search');
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                if (!id.value) { showToast('Please check', 'Pick a member from the list.', 'bg-warning text-dark'); return; }
+                await TG.busy(document.getElementById('att_go'), async () => {
+                    const result = await TG.api('/api/attendance/check-in', { method: 'POST', body: { memberId: Number(id.value) } });
+                    if (TG.notify(result, 'Checked in')) { ac.clear(); list.reload(); text.focus(); }
+                });
+            });
+        })();
+    </script>
+}

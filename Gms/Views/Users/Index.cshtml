@@ -1,0 +1,366 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.Users, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.Users, PermissionAction.Edit);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Users</h1>
+        <p class="tg-page-subtitle">Who can sign in and their role.</p>
+    </div>
+    <div class="tg-page-actions">
+        @if (canAdd)
+        {
+            <button id="users_add" type="button" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add user</button>
+        }
+    </div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="users_search" type="search" class="form-control" placeholder="Search name, login, email, role…" aria-label="Search users" />
+        </div>
+    </div>
+</div>
+
+<div id="users_list"></div>
+
+<!-- Add / edit user -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-labelledby="userModal_title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="userForm" novalidate>
+            <div class="modal-header">
+                <h5 class="modal-title" id="userModal_title">User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="tg-form-section">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="userForm_login" class="form-label">Login *</label>
+                            <input id="userForm_login" name="login" class="form-control" maxlength="100" autocomplete="off" required />
+                            <div class="form-text">Used to sign in. Cannot be changed later.</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="userForm_displayName" class="form-label">Name *</label>
+                            <input id="userForm_displayName" name="displayName" class="form-control" maxlength="100" required />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="userForm_email" class="form-label">Email</label>
+                            <input id="userForm_email" name="email" type="email" class="form-control" maxlength="200" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="userForm_mobile" class="form-label">Mobile</label>
+                            <input id="userForm_mobile" name="mobile" class="form-control" inputmode="tel" maxlength="15" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="userForm_roleId" class="form-label">Role *</label>
+                            <select id="userForm_roleId" name="roleId" class="form-select" data-type="number" required></select>
+                        </div>
+                        <div class="col-12 col-md-6" id="userForm_passwordGroup">
+                            <label for="userForm_password" class="form-label">Password *</label>
+                            <input id="userForm_password" name="password" type="password" class="form-control" autocomplete="new-password" maxlength="200" />
+                            <div class="form-text">At least 8 characters, with a letter and a digit.</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input id="userForm_isActive" name="isActive" type="checkbox" class="form-check-input" role="switch" />
+                                <label for="userForm_isActive" class="form-check-label">Active (can sign in)</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tg-form-section d-none" id="userForm_branchSection">
+                    <div class="tg-form-section-title">Branch access</div>
+                    <div class="form-check form-switch mb-2">
+                        <input id="userForm_allBranches" type="checkbox" class="form-check-input" role="switch" />
+                        <label for="userForm_allBranches" class="form-check-label">All branches (including new ones)</label>
+                    </div>
+                    <div class="small text-muted mb-2">Tick the branches this user works in, and pick the one that opens after sign-in.</div>
+                    <div class="tg-table-wrap" style="max-height: 260px">
+                        <table class="table tg-table align-middle mb-0">
+                            <thead><tr><th style="width: 70px">Access</th><th>Branch</th><th style="width: 90px">Default</th></tr></thead>
+                            <tbody id="userForm_branches"></tbody>
+                        </table>
+                    </div>
+                    <div class="form-text">The Admin role always has every branch.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button id="userForm_save" type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Reset password -->
+<div class="modal fade" id="pwModal" tabindex="-1" aria-labelledby="pwModal_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="pwForm" novalidate>
+            <div class="modal-header">
+                <h5 class="modal-title" id="pwModal_title">Reset password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2" id="pwForm_user"></p>
+                <label for="pwForm_newPassword" class="form-label">New password *</label>
+                <input id="pwForm_newPassword" name="newPassword" type="password" class="form-control" autocomplete="new-password" maxlength="200" required />
+                <div class="form-text">The user will be signed out of all devices.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button id="pwForm_save" type="submit" class="btn btn-primary">Change password</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Per-user permission overrides -->
+<div class="modal fade" id="permModal" tabindex="-1" aria-labelledby="permModal_title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="permModal_title">User permissions</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted" id="permModal_info"></p>
+                <div class="table-responsive">
+                    <table class="table table-sm tg-perm-grid mb-0">
+                        <thead><tr><th>Module</th><th>View</th><th>Add</th><th>Edit</th><th>Delete</th><th>Export</th><th>Print</th></tr></thead>
+                        <tbody id="permModal_rows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                @if (canEdit)
+                {
+                    <button id="permModal_save" type="button" class="btn btn-primary">Save overrides</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>window.usersPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit) };</script>
+    <script>
+        // Users page: list, add/edit (with branch access), reset password, per-user permission overrides.
+        (function () {
+            'use strict';
+
+            const { canAdd, canEdit } = window.usersPage;
+            const ACTIONS = ['view', 'add', 'edit', 'delete', 'export', 'print'];
+            const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+            const warn = msg => showToast('Please check', msg, 'bg-warning text-dark');
+
+            const userForm = document.getElementById('userForm');
+            const userModal = new bootstrap.Modal(document.getElementById('userModal'));
+            const pwForm = document.getElementById('pwForm');
+            const pwModal = new bootstrap.Modal(document.getElementById('pwModal'));
+            const permModal = new bootstrap.Modal(document.getElementById('permModal'));
+            const permRows = document.getElementById('permModal_rows');
+            const branchSection = document.getElementById('userForm_branchSection');
+            const branchRows = document.getElementById('userForm_branches');
+            const allBranches = document.getElementById('userForm_allBranches');
+            let branches = [];
+            let editingId = null;
+            let permUserId = null;
+
+            const list = TG.list({
+                container: '#users_list',
+                url: '/api/users',
+                searchInput: '#users_search',
+                sortBy: 'displayName',
+                columns: [
+                    { key: 'displayName', title: 'Name', sortable: true, card: false,
+                      render: r => `<div class="d-flex align-items-center gap-2"><span class="tg-avatar" style="width:32px;height:32px;font-size:.75rem">${TG.esc(initials(r.displayName))}</span>
+                                    <div><div class="fw-medium">${TG.esc(r.displayName)}</div><div class="small text-muted">${TG.esc(r.email || '')}</div></div></div>` },
+                    { key: 'login', title: 'Login', sortable: true },
+                    { key: 'roleName', title: 'Role', sortable: true },
+                    { key: 'isActive', title: 'Status', sortable: true,
+                      render: r => r.isActive ? '<span class="tg-badge tg-soft-success">Active</span>' : '<span class="tg-badge tg-soft-danger">Inactive</span>' },
+                    { key: 'lastLoginAt', title: 'Last sign-in', sortable: true, render: r => TG.esc(TG.formatDateTime(r.lastLoginAt)) || '<span class="text-muted">Never</span>' }
+                ],
+                cardTitle: r => TG.esc(r.displayName),
+                actions: r => [
+                    `<button type="button" class="btn btn-light btn-sm" data-act="perms" data-id="${r.id}" title="Permissions"><i class="bi bi-shield-lock"></i><span class="d-md-none ms-1">Permissions</span></button>`,
+                    canEdit ? `<button type="button" class="btn btn-light btn-sm" data-act="password" data-id="${r.id}" title="Reset password"><i class="bi bi-key"></i><span class="d-md-none ms-1">Password</span></button>` : '',
+                    canEdit ? `<button type="button" class="btn btn-light btn-sm" data-act="edit" data-id="${r.id}"><i class="bi bi-pencil"></i> Edit</button>` : ''
+                ].join(' ')
+            });
+
+            function initials(name) {
+                return (name || '').split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
+            }
+
+            // add / edit
+            async function loadOptions(selectedRoleId) {
+                const [roles, br] = await Promise.all([TG.api('/api/users/role-options'), TG.api('/api/users/branch-options')]);
+                const select = document.getElementById('userForm_roleId');
+                select.innerHTML = '<option value="">Select…</option>' + (roles.data || []).map(r =>
+                    `<option value="${r.id}">${TG.esc(r.name)}</option>`).join('');
+                select.value = selectedRoleId || '';
+                branches = br.data || [];
+            }
+
+            // Branch access table. Hidden when the company has a single branch (then: all branches).
+            function renderBranches(access) {
+                branchSection.classList.toggle('d-none', branches.length <= 1);
+                allBranches.checked = access.allBranches;
+                const allowed = new Set(access.branchIds);
+                branchRows.innerHTML = branches.map(b => `<tr>
+                    <td><input type="checkbox" class="form-check-input" data-branch="${b.id}" aria-label="Access to ${TG.esc(b.name)}" ${access.allBranches || allowed.has(b.id) ? 'checked' : ''}></td>
+                    <td>${TG.esc(b.name)} <span class="text-muted small">${TG.esc(b.code)}</span></td>
+                    <td><input type="radio" class="form-check-input" name="userForm_default" value="${b.id}" aria-label="Default branch ${TG.esc(b.name)}" ${access.defaultBranchId === b.id ? 'checked' : ''}></td>
+                </tr>`).join('');
+                syncBranchInputs();
+            }
+
+            function syncBranchInputs() {
+                branchRows.querySelectorAll('[data-branch]').forEach(cb => {
+                    if (allBranches.checked) cb.checked = true;
+                    cb.disabled = allBranches.checked;
+                    const radio = branchRows.querySelector(`input[type=radio][value="${cb.dataset.branch}"]`);
+                    radio.disabled = !cb.checked;
+                    if (!cb.checked) radio.checked = false;
+                });
+            }
+            allBranches.addEventListener('change', syncBranchInputs);
+            branchRows.addEventListener('change', e => { if (e.target.matches('[data-branch]')) syncBranchInputs(); });
+
+            function readBranchAccess() {
+                if (branches.length <= 1) return { allBranches: true, branchIds: [], defaultBranchId: null };
+                const def = branchRows.querySelector('input[type=radio]:checked');
+                return {
+                    allBranches: allBranches.checked,
+                    branchIds: [...branchRows.querySelectorAll('[data-branch]:checked')].map(cb => Number(cb.dataset.branch)),
+                    defaultBranchId: def ? Number(def.value) : null
+                };
+            }
+
+            async function openUser(id) {
+                editingId = id;
+                document.getElementById('userModal_title').textContent = id ? 'Edit user' : 'Add user';
+                document.getElementById('userForm_passwordGroup').classList.toggle('d-none', !!id);
+                document.getElementById('userForm_login').readOnly = !!id;
+
+                let user = { isActive: true };
+                let access = { allBranches: true, branchIds: [], defaultBranchId: null };
+                if (id) {
+                    const result = await TG.api(`/api/users/${id}`);
+                    if (!result.success) { TG.notify(result); return; }
+                    user = result.data.user;
+                    access = result.data.access;
+                }
+                await loadOptions(user.roleId);
+                TG.fillForm(userForm, user);
+                document.getElementById('userForm_roleId').value = user.roleId || '';
+                renderBranches(access);
+                userModal.show();
+            }
+
+            userForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                const data = Object.assign(TG.readForm(userForm), readBranchAccess());
+                delete data.userForm_default;
+                if (!data.login || !data.displayName || !data.roleId || (!editingId && !data.password)) {
+                    warn('Login, name, role and password are required.');
+                    return;
+                }
+                if (!data.allBranches && data.branchIds.length === 0) {
+                    warn('Select at least one branch, or give access to all branches.');
+                    return;
+                }
+                await TG.busy(document.getElementById('userForm_save'), async () => {
+                    const result = editingId
+                        ? await TG.api(`/api/users/${editingId}`, { method: 'PUT', body: data })
+                        : await TG.api('/api/users', { method: 'POST', body: data });
+                    if (TG.notify(result)) {
+                        userModal.hide();
+                        list.reload();
+                    }
+                });
+            });
+
+            // reset password
+            pwForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                const data = TG.readForm(pwForm);
+                if (!data.newPassword) return;
+                await TG.busy(document.getElementById('pwForm_save'), async () => {
+                    if (TG.notify(await TG.api(`/api/users/${editingId}/reset-password`, { method: 'POST', body: data }))) pwModal.hide();
+                });
+            });
+
+            // permission overrides: each cell is Role / Allow / Deny
+            function overrideSelect(moduleId, action, value, roleValue, disabled) {
+                const current = value === true ? 'allow' : value === false ? 'deny' : 'inherit';
+                return `<select class="form-select form-select-sm" data-module="${moduleId}" data-action="${action}" ${disabled ? 'disabled' : ''}
+                            aria-label="${cap(action)}" style="min-width:105px">
+                    <option value="inherit"${current === 'inherit' ? ' selected' : ''}>Role (${roleValue ? 'Yes' : 'No'})</option>
+                    <option value="allow"${current === 'allow' ? ' selected' : ''}>Allow</option>
+                    <option value="deny"${current === 'deny' ? ' selected' : ''}>Deny</option>
+                </select>`;
+            }
+
+            async function openPermissions(id) {
+                const result = await TG.api(`/api/users/${id}/permissions`);
+                if (!result.success) { TG.notify(result); return; }
+                permUserId = id;
+                const d = result.data;
+                const roleMap = Object.fromEntries(d.rolePermissions.map(p => [p.moduleId, p]));
+                const overMap = Object.fromEntries(d.overrides.map(p => [p.moduleId, p]));
+                const saveBtn = document.getElementById('permModal_save');
+
+                document.getElementById('permModal_title').textContent = `Permissions – ${d.displayName}`;
+                document.getElementById('permModal_info').textContent = d.isAdminRole
+                    ? `${d.displayName} has the Admin role, which always has full access. Overrides do not apply.`
+                    : `Role: ${d.roleName}. "Role" uses the role's setting; Allow or Deny overrides it for this user only.`;
+                if (saveBtn) saveBtn.classList.toggle('d-none', d.isAdminRole);
+
+                permRows.innerHTML = d.modules.map(m => `<tr><td class="fw-medium">${TG.esc(m.name)}</td>` + ACTIONS.map(a => {
+                    const key = 'can' + cap(a);
+                    return `<td>${overrideSelect(m.id, a, overMap[m.id] ? overMap[m.id][key] : null,
+                        roleMap[m.id] ? roleMap[m.id][key] : false, d.isAdminRole || !canEdit)}</td>`;
+                }).join('') + '</tr>').join('');
+                permModal.show();
+            }
+
+            const permSave = document.getElementById('permModal_save');
+            if (permSave) permSave.addEventListener('click', () => TG.busy(permSave, async () => {
+                const byModule = {};
+                permRows.querySelectorAll('select[data-module]').forEach(sel => {
+                    const m = byModule[sel.dataset.module] = byModule[sel.dataset.module] || { moduleId: Number(sel.dataset.module) };
+                    m['can' + cap(sel.dataset.action)] = sel.value === 'allow' ? true : sel.value === 'deny' ? false : null;
+                });
+                const result = await TG.api(`/api/users/${permUserId}/permissions`, { method: 'PUT', body: Object.values(byModule) });
+                if (TG.notify(result)) permModal.hide();
+            }));
+
+            // row actions (delegated)
+            document.getElementById('users_list').addEventListener('click', e => {
+                const btn = e.target.closest('[data-act]');
+                if (!btn) return;
+                const id = Number(btn.dataset.id);
+                if (btn.dataset.act === 'edit') openUser(id);
+                else if (btn.dataset.act === 'perms') openPermissions(id);
+                else if (btn.dataset.act === 'password') {
+                    editingId = id;
+                    const row = list.find(id);
+                    document.getElementById('pwForm_user').textContent = row ? `${row.displayName} (${row.login})` : '';
+                    TG.fillForm(pwForm, {});
+                    pwModal.show();
+                }
+            });
+
+            if (canAdd) document.getElementById('users_add').addEventListener('click', () => openUser(null));
+        })();
+    </script>
+}

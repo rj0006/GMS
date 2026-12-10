@@ -1,0 +1,55 @@
+# GMS (Gym Management System) — project instructions
+
+GMS is a small, easy-to-use **multi-tenant SaaS Gym Management System**. It must work well on mobile, tablet and
+desktop browsers, and later serve a Flutter app from the same API. Its base (login, tenant isolation, roles, menu,
+design system) is taken from the TransportGuru project, so both projects stay alike. Read this file before coding.
+
+## 1. Working agreement (strict, every session; the owner updates these over time)
+
+1. **Comments:** almost none. Only when truly important, one line (`// ...`, `-- ...`). No XML doc tags, no banners.
+2. **No repeated comments:** a comment is written once in the whole codebase.
+3. **Language in code and on screen:** simple, formal Indian English only. No Hindi or Hinglish words in code, comments, UI text, messages or SQL.
+4. **Chat:** English mixed with simple Hinglish is fine. Avoid difficult English words.
+5. **Replies:** at most one question at a time; explanations 2–3 lines unless asked for more.
+6. **Ask only when really needed**; otherwise decide sensibly and start coding. Ask first before changing existing tables or auth.
+7. **Reuse:** any code used more than once becomes a reusable function.
+8. **Few forms, few clicks:** no long forms and no screens where the user must go elsewhere to add data first. Related data is added in the same form (Add member also takes the plan and the first payment). Aim for the fewest forms and clicks.
+9. **Validation:** required fields show a red box and a red * (no toast). `TG.validate` runs on every form submit.
+10. **Dropdowns:** growing masters (members) use `TG.autoComplete(...)` with server search; short lists use a plain select.
+11. **Date range:** every list and report starts with the last 30 days (`TG.dateRange`). Attendance starts with today.
+12. **Control style:** all in `global.css` (same as TransportGuru).
+13. **Release mode:** until the owner says the first real gym is live, changes are pushed straight to `main` (no local copy, no branches). After that: work on a branch, test on a local copy first, then merge.
+14. **Smallest effective change.** Follow the existing style, naming and folder structure. Flag security, performance and data-integrity risks.
+
+## 2. Tech stack (fixed)
+
+- ASP.NET Core 10, MVC + Razor views, C#. PostgreSQL + Dapper + Npgsql. No EF Core. Parameterized SQL only.
+- Frontend: Bootstrap 5.3 + Bootstrap Icons + jQuery + fetch(), no build step, libraries in `wwwroot/lib` (LibMan, `libman.json`).
+- Password hashing: `PasswordHasher<T>` only. Deployment target: Linux behind a reverse proxy.
+
+## 3. Database
+
+- Scripts in `Gms/Database/Scripts/NNN_name.sql`, applied once each by `Gms/Database/run_scripts.sh` (also run by the GitHub workflow on every push to `main`). An applied script is never edited: changes go in a new script.
+- snake_case names, `bigint GENERATED ALWAYS AS IDENTITY` keys, money `numeric(18,2)`, date-times `timestamptz` in UTC, pure dates `date`.
+- Every tenant table has `tenant_id`, `created_by`, `created_at`, `modified_by`, `modified_at`, row-level security (`CALL apply_tenant_rls`) and the audit trigger (`CALL attach_audit`). Foreign keys between tenant tables are composite `(tenant_id, x_id)`.
+- Two roles: the owner (runs scripts) and `gms_app` (the app; not owner, not superuser). The app refuses to start otherwise.
+- Business errors from SQL: `RAISE EXCEPTION ... USING ERRCODE = 'P0001'` (shown to the user as a 400).
+- `tenant_id` always comes from the signed-in user's claims, never from the request.
+
+## 4. Structure
+
+`Controllers/` (thin pages) · `Controllers/Api/` (all logic entry points, `ApiResponse<T>`) · `Data/` (repositories, Dapper SQL via `IDbSession`) · `Services/` (rules over several tables) · `Models/Dto`, `Models/Entities` · `Infrastructure/` (auth, filters) · `Views/` (page JS lives in the view) · `wwwroot/js/site.js`, `master.js` (shared helpers; add to them, never copy).
+
+- Every list is server-side paged (`QueryPagedAsync`, sort columns whitelisted). Simple masters use `TG.master` (see Plans).
+- Adding a screen = a new SQL script (module row + menu row) + `Modules.X` in `AppClaims.cs` + controllers + view.
+- Errors: global exception filter writes `error_log` and returns a reference code. Never send `ex.Message` to the client.
+
+## 5. What is built
+
+- Login (cookie for the browser, JWT + refresh token for mobile), lockout, rate limits, registration of a new gym (`/register`), change password.
+- Users, Roles and permissions (View/Add/Edit/Delete/Export/Print per module, per-user overrides).
+- Plans (name, days, price). Members (add with plan and first payment in one form, edit, renew, pay dues, history, check-in). Payments list (cancel). Attendance (one-box check-in, blocked when the plan has expired or the member already came today). Dashboard (active, expiring, check-ins, collection, dues).
+
+## 6. Not built yet (ideas, ask the owner before starting)
+
+Email or SMS reminders for expiring plans · gym profile and logo screen · member photo · trainers and classes · lockers · freeze or pause a plan · printable receipts · reports and CSV export · branches · platform admin panel (`/admin`) · email verification on registration.

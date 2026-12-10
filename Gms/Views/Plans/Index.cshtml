@@ -1,0 +1,30 @@
+<partial name="_MasterShell" />
+
+@section Scripts {
+    <script src="~/js/master.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            const { canAdd, canEdit } = window.masterPage;
+
+            TG.master({
+                entity: 'plan', apiUrl: '/api/plans', canAdd, canEdit, sortBy: 'price', modalSize: 'md',
+                defaults: { durationDays: 30 },
+                cardTitle: r => TG.esc(r.name),
+                columns: [
+                    { key: 'name', title: 'Plan', sortable: true, card: false },
+                    { key: 'durationDays', title: 'Days', sortable: true },
+                    { key: 'price', title: 'Price', sortable: true, render: r => TG.formatINR(r.price) },
+                    { key: 'isActive', title: 'Status', sortable: true, render: r => TG.statusBadge(r.isActive) }
+                ],
+                fields: [
+                    { name: 'name', label: 'Plan name', required: true, maxlength: 80, col: 12, placeholder: 'For example Monthly' },
+                    { name: 'durationDays', label: 'Days', type: 'number', min: 1, required: true, numeric: true, col: 6, hint: '30 = one month, 90 = three months.' },
+                    { name: 'price', label: 'Price', type: 'number', min: 0, step: '0.01', required: true, numeric: true, col: 6 },
+                    { name: 'isActive', label: 'Active', type: 'checkbox', col: 12 }
+                ]
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,41 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["AuthAside"] = "tenant";
+}
+<h1 class="mb-1">Welcome back</h1>
+<p class="text-muted mb-4">Sign in to your gym account.</p>
+
+<form id="loginForm" novalidate>
+    <div class="mb-3">
+        <label for="login_login" class="form-label">Login or email</label>
+        <input id="login_login" name="login" class="form-control" autocomplete="username" required autofocus />
+    </div>
+    <div class="mb-3">
+        <label for="login_password" class="form-label">Password</label>
+        <div class="input-group">
+            <input id="login_password" name="password" type="password" class="form-control" autocomplete="current-password" required />
+            <button type="button" class="btn btn-light border" id="login_showPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+        </div>
+    </div>
+    <div class="form-check mb-3">
+        <input id="login_rememberMe" name="rememberMe" type="checkbox" class="form-check-input" />
+        <label for="login_rememberMe" class="form-check-label">Keep me signed in</label>
+    </div>
+    <div id="login_error" class="alert alert-danger py-2 small d-none" role="alert"></div>
+    <button id="login_submit" type="submit" class="btn btn-primary w-100 py-2">Sign in</button>
+</form>
+<p class="text-center small text-muted mt-4 mb-0">New to @(App.Name)? <a href="/register">Register your gym</a></p>
+
+@section Scripts {
+    <script>
+        TG.loginForm({
+            form: '#loginForm',
+            url: '/api/auth/web-login',
+            returnUrl: @Json.Serialize(ViewData["ReturnUrl"]),
+            errorBox: '#login_error',
+            submit: '#login_submit',
+            passwordToggle: '#login_showPassword',
+            password: '#login_password'
+        });
+    </script>
+}

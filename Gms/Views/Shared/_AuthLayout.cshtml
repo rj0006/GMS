@@ -1,0 +1,73 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@{
+    // ViewData["AuthAside"]: "tenant" (company sign-in), "admin" (platform admin) or null (plain page, e.g. errors).
+    var aside = ViewData["AuthAside"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+    <title>@ViewData["Title"] - @App.Name</title>
+    <partial name="_Favicon" />
+    <script>
+        // A sign-in page never shows inside a workspace tab: an expired session takes the whole window to it.
+        if (window.self !== window.top) { try { window.top.location.href = window.location.href; } catch { } }
+    </script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/global.css" asp-append-version="true" />
+</head>
+<body>
+    @if (aside == null)
+    {
+        <main class="container py-5">
+            @RenderBody()
+        </main>
+    }
+    else
+    {
+        <div class="tg-auth">
+            <aside class="tg-auth-aside@(aside == "admin" ? " tg-auth-admin" : "")">
+                <div class="tg-auth-brand">
+                    <span class="tg-brand-tile"><img src="~/img/logo-mark.png" alt="" /></span>
+                    <span>@App.Name</span>
+                </div>
+                @if (aside == "admin")
+                {
+                    <div>
+                        <div class="tg-auth-headline">Platform administration</div>
+                        <ul class="tg-auth-points">
+                            <li><i class="bi bi-buildings"></i>All companies and their status</li>
+                            <li><i class="bi bi-bug"></i>Error log with reference codes</li>
+                            <li><i class="bi bi-shield-check"></i>Every admin action is recorded</li>
+                        </ul>
+                    </div>
+                }
+                else
+                {
+                    <div>
+                        <div class="tg-auth-headline">Run your gym from one place.</div>
+                        <ul class="tg-auth-points">
+                            <li><i class="bi bi-person-plus"></i>Join a member in one step</li>
+                            <li><i class="bi bi-cash-coin"></i>Plans, renewals and payments</li>
+                            <li><i class="bi bi-calendar-check"></i>Attendance with one tap</li>
+                        </ul>
+                    </div>
+                }
+                <div class="small opacity-75">&copy; @DateTime.UtcNow.Year @App.Name</div>
+            </aside>
+            <main class="tg-auth-main">
+                <div class="tg-auth-form">
+                    @RenderBody()
+                </div>
+            </main>
+        </div>
+    }
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

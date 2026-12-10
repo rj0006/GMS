@@ -1,0 +1,92 @@
+@using Gms.Infrastructure.Auth
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@inject Gms.Services.ShellService ShellService
+@inject ICurrentUser CurrentUser
+@{
+    var shell = await ShellService.GetAsync((Context.Request.Path.Value ?? "/") + Context.Request.QueryString.Value);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+    <meta name="tg-timezone" content="@CurrentUser.TimeZone" />
+    <title>@ViewData["Title"] - @shell.CompanyName</title>
+    <partial name="_Favicon" />
+    <script>
+        // Restore the collapsed side menu before first paint (desktop only; see site.js).
+        try { if (localStorage.getItem('tg.sidebar') === 'collapsed') document.documentElement.classList.add('tg-collapsed'); } catch { }
+        if (window.self !== window.top) document.documentElement.classList.add('tg-embed');
+    </script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/daterangepicker/daterangepicker.css" />
+    <link rel="stylesheet" href="~/css/global.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="tg-topbar">
+        <button type="button" class="tg-icon-btn" data-tg-sidebar-toggle aria-controls="tgSidebar" aria-label="Show or hide the menu">
+            <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+        <a class="tg-topbar-brand" href="~/Dashboard">
+            <img class="tg-brand-img" src="~/img/logo-mark.png" alt="" />
+            <span class="tg-brand-name d-none d-sm-inline">@shell.CompanyName</span>
+        </a>
+
+        <div class="tg-topbar-end">
+            <div class="dropdown">
+                <button type="button" class="tg-user-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                    <span class="tg-avatar">@shell.Initials</span>
+                    <span class="tg-user-meta d-none d-md-block">
+                        <span class="tg-user-name d-block">@shell.UserName</span>
+                        <span class="tg-user-role">@shell.Role</span>
+                    </span>
+                    <i class="bi bi-chevron-down small text-muted d-none d-md-inline" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-0" style="min-width: 250px">
+                    <div class="px-3 py-3 border-bottom">
+                        <div class="fw-semibold">@shell.UserName</div>
+                        <div class="small text-muted">@shell.Role</div>
+                    </div>
+                    <a class="dropdown-item py-2" href="#" data-tg-change-password><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a>
+                    <a class="dropdown-item py-2" href="#" data-tg-logout><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <aside class="tg-sidebar" id="tgSidebar" aria-label="Main menu">
+        <div class="tg-side-search">
+            <button type="button" class="tg-side-search-icon" data-tg-menu-search aria-label="Search the menu"><i class="bi bi-search" aria-hidden="true"></i></button>
+            <input id="tgMenuSearch" type="search" class="form-control" placeholder="Search menu" aria-label="Search the menu" autocomplete="off" />
+            <kbd class="tg-side-kbd">Ctrl K</kbd>
+        </div>
+        <div class="tg-side-scroll">
+            <partial name="_SideMenu" model="shell.Menu" />
+            <ul class="tg-nav tg-side-results d-none" id="tgMenuResults" aria-label="Search results"></ul>
+        </div>
+        <div class="tg-side-foot">
+            <button type="button" class="tg-nav-link tg-side-collapse" data-tg-sidebar-toggle aria-label="Collapse or expand the menu">
+                <i class="bi bi-chevron-double-left tg-nav-icon" aria-hidden="true"></i><span class="tg-nav-text">Collapse menu</span>
+            </button>
+        </div>
+    </aside>
+    <div class="tg-backdrop" data-tg-sidebar-close></div>
+
+    <div class="tg-main">
+        <main class="tg-content" role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-ui/dist/jquery-ui.min.js"></script>
+    <script src="~/lib/moment/min/moment.min.js"></script>
+    <script src="~/lib/daterangepicker/daterangepicker.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/workspace.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
