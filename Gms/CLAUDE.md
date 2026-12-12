@@ -49,6 +49,7 @@ design system) is taken from the TransportGuru project, so both projects stay al
 - Login (cookie for the browser, JWT + refresh token for mobile), lockout, rate limits, registration of a new gym (`/register`), change password.
 - Users, Roles and permissions (View/Add/Edit/Delete/Export/Print per module, per-user overrides).
 - Gym Setup (name, contact details, logo shown in the top bar). Plans (name, days, price). Members (add with plan and first payment in one form, edit, renew, pay dues, history, check-in). Payments list (cancel). Attendance (one-box check-in, blocked when the plan has expired or the member already came today). Dashboard (active, expiring, check-ins, collection, dues). Email reminders: `ReminderWorker` checks every hour and mails members whose plan ends in 3 days or today (once each, from 9 am gym time, only when the plan is not renewed); needs the `Smtp` settings; each gym can switch it off in Gym Setup; log in `reminder_log`.
+- Default roles for every gym (script 016): Owner (system role, all access), Manager, Front Desk, Trainer, Sales. Permissions come from `default_role_permission`; a new module adds its rows there and calls `apply_default_roles_to_all_gyms()`. A gym's own changes to a role are never overwritten.
 
 ## 6. Not built yet (ideas, ask the owner before starting)
 
