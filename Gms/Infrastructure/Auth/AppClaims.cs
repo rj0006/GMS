@@ -32,6 +32,7 @@ public static class Modules
     public const int StaffAttendance = 21;
     public const int Equipment = 22;
     public const int Leads = 23;
+    public const int WorkoutPlans = 24;
 }
 
 public enum PermissionAction

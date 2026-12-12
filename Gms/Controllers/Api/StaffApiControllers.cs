@@ -184,3 +184,56 @@ public class AttendanceQrController(CompanyRepository company, IDbSession db, IC
         return Ok(ApiResponse.Ok(new { url = Url(token) }, "A new QR code is ready. Print it again."));
     }
 }
+
+[Route("api/workout-plans")]
+public class WorkoutPlansApiController(
+    WorkoutPlanRepository plans, WorkoutPlanService service, ExerciseRepository exercises, ICurrentUser me) : ApiControllerBase
+{
+    private IActionResult NoPlan() => NotFoundReply("Plan not found.");
+
+    [HttpGet("templates")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
+    public async Task<IActionResult> Templates() => Ok(ApiResponse.Ok(await plans.ListAsync(me.TenantId, null, true)));
+
+    [HttpGet("member/{memberId:long}")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
+    public async Task<IActionResult> ForMember(long memberId)
+    {
+        var active = (await plans.ListAsync(me.TenantId, memberId, false)).FirstOrDefault();
+        return Ok(ApiResponse.Ok(active == null ? null : await plans.GetJsonAsync(me.TenantId, active.Id)));
+    }
+
+    [HttpGet("exercises")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
+    public async Task<IActionResult> Exercises([FromQuery] string? search, [FromQuery] string? muscle, [FromQuery] string? slot) =>
+        Ok(ApiResponse.Ok(await exercises.ListAsync(me.TenantId, search, muscle, slot)));
+
+    [HttpGet("{id:long}")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
+    public async Task<IActionResult> Get(long id)
+    {
+        var plan = await plans.GetJsonAsync(me.TenantId, id);
+        return plan == null ? NoPlan() : Ok(ApiResponse.Ok(plan));
+    }
+
+    [HttpPost("generate")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.Add)]
+    public async Task<IActionResult> Generate(PlanGenerateRequest req) => await WithSqlRules(async () => Reply(await service.GenerateAsync(req)));
+
+    [HttpPut("{id:long}")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.Edit)]
+    public async Task<IActionResult> UpdatePlan(long id, WorkoutPlanSaveRequest req) => await WithSqlRules(async () =>
+        await plans.ReplaceAsync(me.TenantId, me.UserId, id, req.Name, req.Days)
+            ? Ok(ApiResponse.Ok(id, "Plan saved."))
+            : NoPlan());
+
+    [HttpPost("{id:long}/assign")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.Add)]
+    public async Task<IActionResult> Assign(long id, PlanAssignRequest req) => await WithSqlRules(async () =>
+        Ok(ApiResponse.Ok(await plans.AssignAsync(me.TenantId, me.UserId, id, req.MemberId), "Plan given to the member.")));
+
+    [HttpPost("{id:long}/archive")]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.Edit)]
+    public async Task<IActionResult> Archive(long id) =>
+        await plans.ArchiveAsync(me.TenantId, me.UserId, id) ? Ok(ApiResponse.Ok("Plan removed.")) : NoPlan();
+}

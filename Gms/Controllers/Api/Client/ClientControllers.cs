@@ -4,6 +4,7 @@ using Gms.Data;
 using Gms.Infrastructure;
 using Gms.Infrastructure.Auth;
 using Gms.Models.Dto;
+using Gms.Services;
 
 namespace Gms.Controllers.Api.Client;
 
@@ -183,4 +184,22 @@ public class ClientExercisesController(ExerciseRepository exercises, ClientGymRe
             return NotFoundReply("Gym not found.");
         return Ok(ApiResponse.Ok(await exercises.ListAsync(tenantId, search, muscle, slot)));
     }
+}
+
+[Route("api/client/workout-plans")]
+public class ClientWorkoutPlansController(ClientWorkoutRepository plans, ClientWorkoutPlanService service) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(ApiResponse.Ok(await plans.ListAsync()));
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id)
+    {
+        var plan = await plans.GetJsonAsync(id);
+        return plan == null ? NotFoundReply("Plan not found.") : Ok(ApiResponse.Ok(plan));
+    }
+
+    [HttpPost("generate")]
+    public async Task<IActionResult> Generate(ClientPlanGenerateRequest req) =>
+        await WithSqlRules(async () => Reply(await service.GenerateAsync(req.TenantId)));
 }

@@ -194,6 +194,7 @@ public class ExerciseRow
     public string Slot { get; set; } = "";
     public string Level { get; set; } = "";
     public bool IsCompound { get; set; }
+    public bool IsTimed { get; set; }
     public string? Cues { get; set; }
     public string? VideoUrl { get; set; }
     public string Equipment { get; set; } = "";
