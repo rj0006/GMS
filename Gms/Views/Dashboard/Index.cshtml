@@ -1,5 +1,10 @@
-@inject Gms.Infrastructure.Auth.ICurrentUser CurrentUser
+@using Gms.Infrastructure.Auth
+@inject ICurrentUser CurrentUser
+@inject Gms.Services.PermissionService Perm
 @{
+    var canStaff = await Perm.HasAsync(Modules.StaffAttendance, PermissionAction.View);
+    var canLeads = await Perm.HasAsync(Modules.Leads, PermissionAction.View);
+    var canMembers = await Perm.HasAsync(Modules.Members, PermissionAction.View);
     var firstName = CurrentUser.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
 <div class="tg-page-header">
@@ -14,6 +19,14 @@
 </div>
 
 <div class="row g-3 mb-3" id="d_stats"></div>
+
+@if (canStaff || canLeads)
+{
+    <div class="row g-3 mb-3">
+        @if (canStaff) { <div class="col-12 col-sm-6 col-xl-3" id="d_staff"></div> }
+        @if (canLeads) { <div class="col-12 col-sm-6 col-xl-3" id="d_leads"></div> }
+    </div>
+}
 
 <div class="row g-3">
     <div class="col-12 col-xl-6">
@@ -30,12 +43,25 @@
     </div>
 </div>
 
+@if (canMembers)
+{
+    <div class="row g-3 mt-0">
+        <div class="col-12 col-xl-6">
+            <div class="tg-card h-100">
+                <div class="tg-card-header"><h2 class="tg-card-title">Not seen for 7 days</h2><a class="small" href="~/Members">All members</a></div>
+                <div id="w_absent"></div>
+            </div>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script>
         (function () {
-            const stat = (label, value, meta, icon, tone, href) => `<div class="col-12 col-sm-6 col-xl-3"><div class="tg-card h-100"><a class="tg-stat text-decoration-none text-reset" href="${href}">
+            const statCard = (label, value, meta, icon, tone, href) => `<div class="tg-card h-100"><a class="tg-stat text-decoration-none text-reset" href="${href}">
                 <div><div class="tg-stat-label">${label}</div><div class="tg-stat-value">${value}</div><div class="tg-stat-meta">${meta}</div></div>
-                <span class="tg-stat-icon tg-soft-${tone}"><i class="bi ${icon}"></i></span></a></div></div>`;
+                <span class="tg-stat-icon tg-soft-${tone}"><i class="bi ${icon}"></i></span></a></div>`;
+            const stat = (...a) => `<div class="col-12 col-sm-6 col-xl-3">${statCard(...a)}</div>`;
 
             const stats = document.getElementById('d_stats');
             TG.widget(stats, '/api/dashboard/summary', s => {
@@ -46,6 +72,14 @@
                     stat('Collected today', TG.formatINR(s.todayCollection), `${TG.formatINR(s.monthCollection)} this month`, 'bi-cash-coin', 'purple', '/Payments');
             });
 
+            const staffBox = document.getElementById('d_staff');
+            if (staffBox) TG.widget(staffBox, '/api/dashboard/staff-today', s =>
+                statCard('Staff present', `${s.present} of ${s.total}`, s.late ? `${s.late} late today` : 'Nobody late', 'bi-person-badge', 'info', '/StaffAttendance'));
+
+            const leadsBox = document.getElementById('d_leads');
+            if (leadsBox) TG.widget(leadsBox, '/api/dashboard/leads-due', s =>
+                statCard('Follow-ups due', s.due, `${s.open} open leads`, 'bi-telephone-inbound', s.due ? 'danger' : 'success', '/Leads?view=DUE'));
+
             const contact = (id, name, mobile) => `<a class="fw-medium" href="/Members?open=${id}">${TG.esc(name)}</a><div class="small text-muted">${TG.esc(mobile)}</div>`;
             const table = (head, rows) => rows.length === 0
                 ? '<div class="tg-empty"><i class="bi bi-check2-circle"></i>Nothing to show.</div>'
@@ -54,6 +88,11 @@
             TG.widget(document.getElementById('w_expiring'), '/api/dashboard/expiring', rows => table('<th>Member</th><th>Ends on</th><th>Days</th>',
                 rows.map(r => `<tr><td>${contact(r.id, r.name, r.mobile)}</td><td>${TG.formatDate(r.endDate)}</td>
                     <td><span class="tg-badge tg-soft-${r.daysLeft < 0 ? 'danger' : 'warning'}">${r.daysLeft < 0 ? 'Expired' : r.daysLeft + ' left'}</span></td></tr>`)));
+
+            const absentBox = document.getElementById('w_absent');
+            if (absentBox) TG.widget(absentBox, '/api/dashboard/absent', rows => table('<th>Member</th><th>Last visit</th>',
+                rows.map(r => `<tr><td>${contact(r.id, r.name, r.mobile)}</td><td>${r.lastVisit ? TG.formatDate(r.lastVisit) : '<span class="text-muted">Never</span>'}</td></tr>`)) +
+                (rows.length && rows[0].total > rows.length ? `<div class="small text-muted p-3">Showing ${rows.length} of ${rows[0].total}.</div>` : ''));
 
             TG.widget(document.getElementById('w_dues'), '/api/dashboard/dues', rows => table('<th>Member</th><th class="text-end">Due</th>',
                 rows.map(r => `<tr><td>${contact(r.id, r.name, r.mobile)}</td><td class="text-end">${TG.formatINR(r.due)}</td></tr>`)));

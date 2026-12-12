@@ -175,6 +175,28 @@ public class AttendanceRow
     public DateTime CheckIn { get; init; }
 }
 
+public class StaffTodaySummary
+{
+    public int Total { get; init; }
+    public int Present { get; init; }
+    public int Late { get; init; }
+}
+
+public class LeadsDueSummary
+{
+    public int Due { get; init; }
+    public int Open { get; init; }
+}
+
+public class AbsentRow
+{
+    public long Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Mobile { get; init; } = "";
+    public DateOnly? LastVisit { get; init; }
+    public int Total { get; init; }
+}
+
 public class CheckInRequest
 {
     [Range(1, long.MaxValue, ErrorMessage = "Select a member.")]

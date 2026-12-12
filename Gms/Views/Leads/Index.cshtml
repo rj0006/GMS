@@ -112,6 +112,8 @@
             const today = TG.today();
             const tomorrow = () => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 
+            const wantedView = new URLSearchParams(location.search).get('view');
+            if (wantedView) $('ld_view').value = wantedView;
             TG.dateRange($('ld_from'), $('ld_to'));
             const list = TG.list({
                 container: '#ld_list', url: '/api/leads', searchInput: '#ld_search', fromDate: '#ld_from', toDate: '#ld_to',

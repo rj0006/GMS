@@ -142,4 +142,19 @@ public class DashboardApiController(DashboardRepository dashboard, ICurrentUser 
 
     [HttpGet("dues")]
     public async Task<IActionResult> Dues() => Ok(ApiResponse.Ok(await dashboard.ListDuesAsync(me.TenantId)));
+
+    [HttpGet("staff-today")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]
+    public async Task<IActionResult> StaffToday() =>
+        Ok(ApiResponse.Ok(await dashboard.GetStaffTodayAsync(me.TenantId, TenantClock.Today(me.TimeZone))));
+
+    [HttpGet("leads-due")]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> LeadsDue() =>
+        Ok(ApiResponse.Ok(await dashboard.GetLeadsDueAsync(me.TenantId, TenantClock.Today(me.TimeZone))));
+
+    [HttpGet("absent")]
+    [CheckPermission(Modules.Members, PermissionAction.View)]
+    public async Task<IActionResult> Absent() =>
+        Ok(ApiResponse.Ok(await dashboard.ListAbsentAsync(me.TenantId, TenantClock.Today(me.TimeZone), me.TimeZone)));
 }

@@ -362,6 +362,45 @@ public class AttendanceRepository(IDbSession db)
 
 public class DashboardRepository(IDbSession db)
 {
+    public async Task<StaffTodaySummary> GetStaffTodayAsync(long tenantId, DateOnly today)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.QuerySingleAsync<StaffTodaySummary>(
+            """
+            SELECT (SELECT count(*) FROM staff WHERE tenant_id = @TenantId AND is_active AND join_date <= @Today)::int AS total,
+                   (SELECT count(*) FROM staff_attendance WHERE tenant_id = @TenantId AND work_date = @Today)::int AS present,
+                   (SELECT count(*) FROM staff_attendance WHERE tenant_id = @TenantId AND work_date = @Today AND late_minutes > 0)::int AS late
+            """, new { TenantId = tenantId, Today = today }, db.Transaction);
+    }
+
+    public async Task<LeadsDueSummary> GetLeadsDueAsync(long tenantId, DateOnly today)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.QuerySingleAsync<LeadsDueSummary>(
+            """
+            SELECT count(*) FILTER (WHERE follow_up_on <= @Today)::int AS due, count(*)::int AS open
+            FROM lead WHERE tenant_id = @TenantId AND status IN ('NEW', 'CONTACTED', 'TRIAL')
+            """, new { TenantId = tenantId, Today = today }, db.Transaction);
+    }
+
+    // Active members with a running plan who have not come for 7 days or more (or never, since joining 7 days ago).
+    public async Task<IEnumerable<AbsentRow>> ListAbsentAsync(long tenantId, DateOnly today, string timeZone)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.QueryAsync<AbsentRow>(
+            """
+            SELECT m.id, m.name, m.mobile, la.last_visit, count(*) OVER ()::int AS total
+            FROM member m
+            JOIN LATERAL (SELECT max(ms.end_date) AS end_date FROM membership ms
+                          WHERE ms.tenant_id = m.tenant_id AND ms.member_id = m.id AND ms.status = 'ACTIVE') cur ON true
+            LEFT JOIN LATERAL (SELECT max((a.check_in AT TIME ZONE @Zone)::date) AS last_visit FROM attendance a
+                               WHERE a.tenant_id = m.tenant_id AND a.member_id = m.id) la ON true
+            WHERE m.tenant_id = @TenantId AND m.is_active AND cur.end_date >= @Today
+              AND m.join_date <= @Cutoff AND (la.last_visit IS NULL OR la.last_visit <= @Cutoff)
+            ORDER BY coalesce(la.last_visit, m.join_date), m.id LIMIT 10
+            """, new { TenantId = tenantId, Today = today, Cutoff = today.AddDays(-7), Zone = timeZone }, db.Transaction);
+    }
+
     public async Task<DashboardSummary> GetSummaryAsync(long tenantId, DateOnly today, string timeZone)
     {
         var cn = await db.GetConnectionAsync();
