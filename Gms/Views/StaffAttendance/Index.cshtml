@@ -56,25 +56,6 @@
     </div>
 </div>
 
-<div class="modal fade" id="sa_qr_modal" tabindex="-1" aria-labelledby="sa_qr_title" aria-hidden="true">
-    <div class="modal-dialog modal-sm modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title" id="sa_qr_title">Staff QR code</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-            <div class="modal-body text-center">
-                <div id="sa_qr_image" class="mx-auto" style="max-width: 240px;"></div>
-                <p class="small text-muted mt-2 mb-0">Print it and stick it at the gym entrance. Staff must be signed in on their phone.</p>
-            </div>
-            <div class="modal-footer">
-                @if (canEdit)
-                {
-                    <button id="sa_qr_new" type="button" class="btn btn-light me-auto">New code</button>
-                }
-                <button id="sa_qr_print" type="button" class="btn btn-primary"><i class="bi bi-printer me-1"></i>Print</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script src="~/lib/qrcode/qrcode.js"></script>
     <script>window.staffAttPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit) };</script>
@@ -160,35 +141,11 @@
             monthInput.addEventListener('change', loadMonth);
             $('sa_tab_month').addEventListener('shown.bs.tab', loadMonth);
 
-            const qrModal = new bootstrap.Modal($('sa_qr_modal'));
-            let qrSvg = '';
-            function showQr(url) {
-                const qr = qrcode(0, 'M');
-                qr.addData(url);
-                qr.make();
-                qrSvg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-                $('sa_qr_image').innerHTML = qrSvg;
-            }
-            $('sa_qr').addEventListener('click', async () => {
-                const result = await TG.api('/api/staff-attendance/qr');
-                if (!result.success) { TG.notify(result); return; }
-                showQr(result.data.url);
-                qrModal.show();
+            const qr = TG.qrDialog({
+                title: 'Staff check-in', help: 'Staff scan this with their phone while signed in.',
+                load: '/api/staff-attendance/qr', renew: canEdit ? '/api/staff-attendance/qr/new' : null
             });
-            const newQr = $('sa_qr_new');
-            if (newQr) newQr.addEventListener('click', async () => {
-                if (!await TG.confirm('Make a new QR code? The printed code will stop working.', { okText: 'New code' })) return;
-                const result = await TG.api('/api/staff-attendance/qr/new', { method: 'POST' });
-                if (TG.notify(result, 'Done')) showQr(result.data.url);
-            });
-            $('sa_qr_print').addEventListener('click', () => {
-                const w = window.open('', '_blank');
-                if (!w) return;
-                w.document.write(`<title>Staff QR code</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>Staff check-in</h2><div style="width:320px;margin:auto">${qrSvg}</div><p>Scan with your phone to check in or out.</p>`);
-                w.document.close();
-                w.focus();
-                w.print();
-            });
+            $('sa_qr').addEventListener('click', () => qr.open());
 
             loadDay();
         })();

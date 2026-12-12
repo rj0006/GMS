@@ -2,11 +2,15 @@
 @inject Gms.Services.PermissionService Perm
 @{
     var canAdd = await Perm.HasAsync(Modules.Attendance, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.Attendance, PermissionAction.Edit);
 }
 <div class="tg-page-header">
     <div>
         <h1 class="tg-page-title">Attendance</h1>
         <p class="tg-page-subtitle">Type a name, mobile or member number and check in.</p>
+    </div>
+    <div class="tg-page-actions">
+        <button id="att_qr" type="button" class="btn btn-light"><i class="bi bi-qr-code me-1"></i>Gym QR code</button>
     </div>
 </div>
 
@@ -39,8 +43,15 @@
 <div id="att_list"></div>
 
 @section Scripts {
+    <script src="~/lib/qrcode/qrcode.js"></script>
     <script>
         (function () {
+            const qr = TG.qrDialog({
+                title: 'Gym QR code', help: 'Members scan this in the app to check in or to join the gym.',
+                load: '/api/attendance/qr', renew: @Json.Serialize(canEdit) ? '/api/attendance/qr/new' : null
+            });
+            document.getElementById('att_qr').addEventListener('click', () => qr.open());
+
             const from = document.getElementById('att_from'), to = document.getElementById('att_to');
             const today = TG.today();
             from.value = today; to.value = today;

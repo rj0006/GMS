@@ -49,6 +49,23 @@ public class CompanyRepository(IDbSession db)
             new { TenantId = tenantId, req.DisplayName, req.Phone, req.Email, req.Address, req.City, req.EmailReminders, ByUserId = byUserId }, db.Transaction);
     }
 
+    public async Task<string> GetMemberQrTokenAsync(long tenantId)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.ExecuteScalarAsync<string>(
+            "SELECT member_qr_token FROM company_profile WHERE tenant_id = @TenantId", new { TenantId = tenantId }, db.Transaction) ?? "";
+    }
+
+    public async Task<string> NewMemberQrTokenAsync(long tenantId, long byUserId)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.ExecuteScalarAsync<string>(
+            """
+            UPDATE company_profile SET member_qr_token = replace(gen_random_uuid()::text, '-', ''), modified_by = @ByUserId, modified_at = now()
+            WHERE tenant_id = @TenantId RETURNING member_qr_token
+            """, new { TenantId = tenantId, ByUserId = byUserId }, db.Transaction) ?? "";
+    }
+
     // Returns the previous logo path so the caller can delete the old file.
     public async Task<string?> UpdateLogoAsync(long tenantId, string? logoPath, long byUserId)
     {

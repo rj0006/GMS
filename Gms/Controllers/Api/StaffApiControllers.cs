@@ -165,3 +165,22 @@ public class LeadsApiController(LeadRepository leads, LeadService service, Permi
         return await WithSqlRules(async () => Reply(await service.ConvertAsync(id, req)));
     }
 }
+
+[Route("api/attendance/qr")]
+public class AttendanceQrController(CompanyRepository company, IDbSession db, ICurrentUser me) : ApiControllerBase
+{
+    private string Url(string token) => $"{Request.Scheme}://{Request.Host}/join?code={token}";
+
+    [HttpGet]
+    [CheckPermission(Modules.Attendance, PermissionAction.View)]
+    public async Task<IActionResult> Get() => Ok(ApiResponse.Ok(new { url = Url(await company.GetMemberQrTokenAsync(me.TenantId)) }));
+
+    [HttpPost("new")]
+    [CheckPermission(Modules.Attendance, PermissionAction.Edit)]
+    public async Task<IActionResult> New()
+    {
+        var token = await company.NewMemberQrTokenAsync(me.TenantId, me.UserId);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(new { url = Url(token) }, "A new QR code is ready. Print it again."));
+    }
+}

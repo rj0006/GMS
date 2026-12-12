@@ -207,6 +207,54 @@
         });
     }
 
+    // A QR code dialog for a link from the server. Needs lib/qrcode/qrcode.js on the page.
+    // load: URL of an API that returns { url }; renew (optional): URL (POST) that makes a new code and returns { url }.
+    TG.qrDialog = function ({ title, help, load, renew }) {
+        let modal, image, svg = '';
+        const show = url => {
+            const qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+            image.innerHTML = svg;
+        };
+        function build() {
+            const host = document.createElement('div');
+            host.innerHTML = `<div class="modal fade" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-sm modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">${TG.esc(title)}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body text-center"><div class="mx-auto" style="max-width: 240px;" data-qr-image></div><p class="small text-muted mt-2 mb-0">${TG.esc(help)}</p></div>
+                <div class="modal-footer">${renew ? '<button type="button" class="btn btn-light me-auto" data-qr-new>New code</button>' : ''}
+                <button type="button" class="btn btn-primary" data-qr-print><i class="bi bi-printer me-1"></i>Print</button></div></div></div></div>`;
+            document.body.appendChild(host);
+            const el = host.firstElementChild;
+            image = el.querySelector('[data-qr-image]');
+            modal = new bootstrap.Modal(el);
+            el.querySelector('[data-qr-print]').addEventListener('click', () => {
+                const w = window.open('', '_blank');
+                if (!w) return;
+                w.document.write(`<title>${TG.esc(title)}</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>${TG.esc(title)}</h2><div style="width:320px;margin:auto">${svg}</div><p>${TG.esc(help)}</p>`);
+                w.document.close();
+                w.focus();
+                w.print();
+            });
+            const newBtn = el.querySelector('[data-qr-new]');
+            if (newBtn) newBtn.addEventListener('click', async () => {
+                if (!await TG.confirm('Make a new QR code? The printed code will stop working.', { okText: 'New code' })) return;
+                const result = await TG.api(renew, { method: 'POST' });
+                if (TG.notify(result, 'Done')) show(result.data.url);
+            });
+        }
+        return {
+            async open() {
+                const result = await TG.api(load);
+                if (!result.success) { TG.notify(result); return; }
+                if (!modal) build();
+                show(result.data.url);
+                modal.show();
+            }
+        };
+    };
+
     // Plan, discount, paid now and mode fields with the fee shown; used by add member, renew and convert lead.
     TG.planFields = async function (box, { required = false, withStart = true } = {}) {
         const plans = (await TG.api('/api/plans/options')).data || [];

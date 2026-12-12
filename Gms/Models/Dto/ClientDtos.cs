@@ -77,3 +77,40 @@ public class ClientProfile
     public string? HealthNotes { get; set; }
     public bool Onboarded { get; set; }
 }
+
+public class ClientCodeRequest
+{
+    [Required, StringLength(64)]
+    public string Code { get; set; } = "";
+}
+
+public class ClientConsentRequest
+{
+    public bool ShareData { get; set; }
+}
+
+public class ClientGymRow
+{
+    public long TenantId { get; set; }
+    public string GymName { get; set; } = "";
+    public string? LogoPath { get; set; }
+    public string? Phone { get; set; }
+    public string? City { get; set; }
+    public long MemberId { get; set; }
+    public long MemberNo { get; set; }
+    public bool IsActive { get; set; }
+    public string? PlanName { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public string Status { get; set; } = "NONE";
+    public decimal Due { get; set; }
+    public string? TrainerName { get; set; }
+    public bool ShareData { get; set; }
+}
+
+public class ClientActionRow
+{
+    public string Status { get; set; } = "";
+    public string? Message { get; set; }
+    public string? GymName { get; set; }
+}
