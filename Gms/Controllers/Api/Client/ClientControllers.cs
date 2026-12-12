@@ -253,6 +253,10 @@ public class ClientProgressController(ClientWorkoutLogRepository logs) : ClientA
     [HttpGet("records")]
     public async Task<IActionResult> Records() => Ok(ApiResponse.Ok(await logs.PersonalRecordsAsync()));
 
+    [HttpGet("week")]
+    public async Task<IActionResult> Week([FromServices] ClientRepository clients, [FromServices] ClientSummaryRepository summary) =>
+        Ok(ApiResponse.Ok(await summary.WeekAsync((await clients.GetAsync())?.DaysPerWeek)));
+
     [HttpGet("volume")]
     public async Task<IActionResult> Volume([FromQuery] int weeks = 12) => Ok(ApiResponse.Ok(await logs.WeeklyVolumeAsync(Math.Clamp(weeks, 1, 52))));
 }
@@ -266,24 +270,13 @@ public class ClientFoodsController(FoodRepository foods) : ClientApiControllerBa
 }
 
 [Route("api/client/diet")]
-public class ClientDietController(ClientRepository clients, ClientTrackingRepository tracking) : ClientApiControllerBase
+public class ClientDietController(ClientTargetsService targets) : ClientApiControllerBase
 {
     [HttpGet("targets")]
     public async Task<IActionResult> Targets()
     {
-        var profile = await clients.GetAsync();
-        if (profile is not { Onboarded: true, Gender: not null, BirthDate: not null, HeightCm: not null, Goal: not null, DaysPerWeek: not null })
-            return BadRequest(ApiResponse.Fail("Please complete your profile first."));
-        if (await tracking.LatestWeightAsync() is not decimal weight)
-            return BadRequest(ApiResponse.Fail("Please add your weight first."));
-
-        var age = DietCalculator.AgeOn(profile.BirthDate.Value, ClientClock.Today());
-        var t = DietCalculator.Calculate(profile.Gender, age, weight, profile.HeightCm.Value, profile.Goal, profile.DaysPerWeek.Value);
-        return Ok(ApiResponse.Ok(new DietTargetsResponse
-        {
-            Bmr = t.Bmr, Tdee = t.Tdee, Kcal = t.Kcal, ProteinG = t.ProteinG, CarbsG = t.CarbsG, FatG = t.FatG,
-            WeightKg = weight, Note = DietCalculator.Note
-        }));
+        var (result, error) = await targets.GetAsync();
+        return result == null ? BadRequest(ApiResponse.Fail(error!)) : Ok(ApiResponse.Ok(result));
     }
 }
 
@@ -303,4 +296,85 @@ public class ClientDietPlansController(ClientDietPlanRepository plans, ClientDie
     [HttpPost("generate")]
     public async Task<IActionResult> Generate(ClientPlanGenerateRequest req) =>
         await WithSqlRules(async () => Reply(await service.GenerateAsync(req.TenantId)));
+}
+
+[Route("api/client/meals")]
+public class ClientMealsController(
+    ClientMealRepository meals, ClientDietPlanRepository plans, ClientTargetsService dietTargets, IClientDbSession db) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Day([FromQuery] DateOnly? day)
+    {
+        var d = day ?? ClientClock.Today();
+        var list = await meals.ListDayAsync(d);
+        return Ok(ApiResponse.Ok(new MealDayResponse
+        {
+            Day = d, Meals = list,
+            Totals = new NutrientTotals
+            {
+                Kcal = list.Sum(m => m.Items.Sum(i => i.Kcal)), ProteinG = list.Sum(m => m.Items.Sum(i => i.ProteinG)),
+                CarbsG = list.Sum(m => m.Items.Sum(i => i.CarbsG)), FatG = list.Sum(m => m.Items.Sum(i => i.FatG))
+            },
+            Targets = (await dietTargets.GetAsync()).Targets
+        }));
+    }
+
+    [HttpGet("daily")]
+    public async Task<IActionResult> Daily([FromQuery] int days = 7) =>
+        Ok(ApiResponse.Ok(await meals.DailyAsync(ClientClock.Today().AddDays(-(Math.Clamp(days, 1, 90) - 1)), ClientClock.Today())));
+
+    [HttpPost]
+    public async Task<IActionResult> Save(MealLogRequest req)
+    {
+        var day = req.LoggedOn ?? ClientClock.Today();
+        if (!ClientClock.IsValidDay(day))
+            return BadRequest(ApiResponse.Fail("Choose a date from the last year, not in the future."));
+
+        var items = new List<MealItemSnapshot>();
+        if (req.PlanId != null && req.PlannedMealId != null)
+        {
+            var plan = await plans.GetJsonAsync(req.PlanId.Value);
+            var meal = plan?.GetProperty("meals").EnumerateArray().FirstOrDefault(m => m.GetProperty("id").GetInt64() == req.PlannedMealId);
+            if (meal is not { ValueKind: System.Text.Json.JsonValueKind.Object })
+                return NotFoundReply("Planned meal not found.");
+            items.AddRange(meal.Value.GetProperty("items").EnumerateArray().Select(i => new MealItemSnapshot(
+                i.GetProperty("foodId").GetInt64(), i.GetProperty("name").GetString() ?? "", i.GetProperty("servings").GetDecimal(),
+                i.GetProperty("kcal").GetDecimal(), i.GetProperty("proteinG").GetDecimal(), i.GetProperty("carbsG").GetDecimal(), i.GetProperty("fatG").GetDecimal())));
+        }
+        else
+        {
+            if (req.Items.Count == 0)
+                return BadRequest(ApiResponse.Fail("Add at least one food."));
+            var foods = await meals.FoodsAsync(req.Items.Where(i => i.FoodId != null).Select(i => i.FoodId!.Value));
+            foreach (var i in req.Items)
+            {
+                if (i.FoodId != null)
+                {
+                    if (!foods.TryGetValue(i.FoodId.Value, out var f))
+                        return BadRequest(ApiResponse.Fail("A food in the list does not exist."));
+                    items.Add(new MealItemSnapshot(f.Id, f.Name, i.Servings, Math.Round(f.Kcal * i.Servings, 1), Math.Round(f.ProteinG * i.Servings, 1),
+                        Math.Round(f.CarbsG * i.Servings, 1), Math.Round(f.FatG * i.Servings, 1)));
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(i.Name) || i.Kcal == null)
+                        return BadRequest(ApiResponse.Fail("A food that is not in the list needs a name and calories."));
+                    items.Add(new MealItemSnapshot(null, i.Name.Trim(), i.Servings, i.Kcal.Value, i.ProteinG ?? 0, i.CarbsG ?? 0, i.FatG ?? 0));
+                }
+            }
+        }
+
+        var (id, created) = await meals.InsertAsync(day, req, items);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(id, created ? "Meal saved." : "Meal was already saved."));
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await meals.DeleteAsync(id))
+            return NotFoundReply("Meal not found.");
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok("Deleted."));
+    }
 }

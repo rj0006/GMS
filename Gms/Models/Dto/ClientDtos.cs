@@ -325,3 +325,96 @@ public class DietTargetsResponse
     public decimal WeightKg { get; set; }
     public string Note { get; set; } = "";
 }
+
+public class MealItemRequest
+{
+    public long? FoodId { get; set; }
+
+    [StringLength(100)]
+    public string? Name { get; set; }
+
+    [Range(0.1, 50)]
+    public decimal Servings { get; set; } = 1;
+
+    [Range(0, 5000)] public decimal? Kcal { get; set; }
+    [Range(0, 500)] public decimal? ProteinG { get; set; }
+    [Range(0, 1000)] public decimal? CarbsG { get; set; }
+    [Range(0, 500)] public decimal? FatG { get; set; }
+}
+
+public class MealLogRequest
+{
+    public Guid? ClientRef { get; set; }
+    public DateOnly? LoggedOn { get; set; }
+
+    [Required, StringLength(100)]
+    public string MealName { get; set; } = "";
+
+    // Ate as planned: the meal of the client's own diet plan is copied.
+    public long? PlanId { get; set; }
+    public long? PlannedMealId { get; set; }
+
+    [MaxLength(40)]
+    public List<MealItemRequest> Items { get; set; } = [];
+}
+
+public class MealItemRow
+{
+    public string Name { get; set; } = "";
+    public decimal Servings { get; set; }
+    public decimal Kcal { get; set; }
+    public decimal ProteinG { get; set; }
+    public decimal CarbsG { get; set; }
+    public decimal FatG { get; set; }
+}
+
+public class MealLogRow
+{
+    public long Id { get; set; }
+    public string MealName { get; set; } = "";
+    public List<MealItemRow> Items { get; set; } = [];
+}
+
+public class NutrientTotals
+{
+    public decimal Kcal { get; set; }
+    public decimal ProteinG { get; set; }
+    public decimal CarbsG { get; set; }
+    public decimal FatG { get; set; }
+}
+
+public class DailyNutritionRow : NutrientTotals
+{
+    public DateOnly Day { get; set; }
+}
+
+public class MealDayResponse
+{
+    public DateOnly Day { get; set; }
+    public List<MealLogRow> Meals { get; set; } = [];
+    public NutrientTotals Totals { get; set; } = new();
+    public DietTargetsResponse? Targets { get; set; }
+}
+
+public class TrendValue
+{
+    public decimal? Latest { get; set; }
+    public DateOnly? LatestOn { get; set; }
+    public decimal? WeekAgo { get; set; }
+    public decimal? MonthAgo { get; set; }
+    public decimal? ChangeWeek => Latest - WeekAgo;
+    public decimal? ChangeMonth => Latest - MonthAgo;
+}
+
+public class WeeklySummary
+{
+    public DateOnly WeekStart { get; set; }
+    public int WorkoutsDone { get; set; }
+    public int? WorkoutsPlanned { get; set; }
+    public int DaysLogged { get; set; }
+    public decimal AvgKcal { get; set; }
+    public decimal AvgProteinG { get; set; }
+    public decimal AvgWaterMl { get; set; }
+    public TrendValue Weight { get; set; } = new();
+    public TrendValue Waist { get; set; } = new();
+}

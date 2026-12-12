@@ -60,22 +60,23 @@ public class DietPlanService(DietPlanRepository plans, FoodRepository foods, Mem
 }
 
 public class ClientDietPlanService(
-    DietPlanRepository plans, FoodRepository foods, ClientRepository clients, ClientGymRepository gyms, ClientTrackingRepository tracking)
+    DietPlanRepository plans, FoodRepository foods, ClientRepository clients, ClientGymRepository gyms, ClientTargetsService targetsService)
 {
     public async Task<ApiResponse<long>> GenerateAsync(long tenantId)
     {
         var profile = await clients.GetAsync();
-        if (profile is not { Onboarded: true, Gender: not null, BirthDate: not null, HeightCm: not null, Goal: not null, FoodType: not null, DaysPerWeek: not null })
+        if (profile is not { Onboarded: true, Goal: not null, FoodType: not null })
             return ApiResponse.Fail<long>("Please complete your profile first.");
-        if (await tracking.LatestWeightAsync() is not decimal weight)
-            return ApiResponse.Fail<long>("Please add your weight first.");
+
+        var (computed, error) = await targetsService.GetAsync();
+        if (computed == null)
+            return ApiResponse.Fail<long>(error!);
 
         var gym = (await gyms.ListAsync()).FirstOrDefault(g => g.TenantId == tenantId && g.IsActive);
         if (gym == null)
             return ApiResponse.Fail<long>("You are not a member of this gym.");
 
-        var age = DietCalculator.AgeOn(profile.BirthDate.Value, ClientClock.Today());
-        var targets = DietCalculator.Calculate(profile.Gender, age, weight, profile.HeightCm.Value, profile.Goal, profile.DaysPerWeek.Value);
+        var targets = new DietTargets(computed.Bmr, computed.Tdee, computed.Kcal, computed.ProteinG, computed.CarbsG, computed.FatG);
         var meals = DietPlanGenerator.Generate(targets, profile.FoodType, profile.Goal, profile.Dislikes, await foods.ListAsync(null, null, null));
         if (meals.Count == 0)
             return ApiResponse.Fail<long>("No foods match your food type and dislikes.");
