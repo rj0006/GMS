@@ -1,0 +1,33 @@
+<partial name="_MasterShell" />
+
+@section Scripts {
+    <script src="~/js/master.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            const { canAdd, canEdit } = window.masterPage;
+
+            TG.master({
+                entity: 'equipment', apiUrl: '/api/equipment', canAdd, canEdit, sortBy: 'category', modalSize: 'md',
+                defaults: { quantity: 1, underRepair: 0 },
+                cardTitle: r => TG.esc(r.name),
+                columns: [
+                    { key: 'name', title: 'Equipment', sortable: true, card: false },
+                    { key: 'category', title: 'Type', sortable: true },
+                    { key: 'quantity', title: 'Total', sortable: true },
+                    { key: 'underRepair', title: 'Under repair', sortable: true, render: r => r.underRepair ? `<span class="tg-badge tg-soft-warning">${r.underRepair}</span>` : '0' },
+                    { key: 'isActive', title: 'Status', sortable: true, render: r => TG.statusBadge(r.isActive) }
+                ],
+                fields: [
+                    { name: 'equipmentTypeId', label: 'Equipment', type: 'select', required: true, numeric: true, col: 12,
+                        optionsUrl: '/api/equipment/types', optionLabel: o => `${o.name} (${o.category})` },
+                    { name: 'quantity', label: 'Total count', type: 'number', min: 1, required: true, numeric: true, col: 6 },
+                    { name: 'underRepair', label: 'Under repair', type: 'number', min: 0, required: true, numeric: true, col: 6 },
+                    { name: 'notes', label: 'Notes', maxlength: 300, col: 12 },
+                    { name: 'isActive', label: 'In use', type: 'checkbox', col: 12 }
+                ]
+            });
+        })();
+    </script>
+}

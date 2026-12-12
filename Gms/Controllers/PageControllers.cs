@@ -79,6 +79,19 @@ public class StaffController : Controller
     }
 }
 
+public class EquipmentController : Controller
+{
+    [CheckPermission(Modules.Equipment, PermissionAction.View)]
+    public IActionResult Index()
+    {
+        ViewData["Title"] = "Equipment";
+        ViewData["Subtitle"] = "What your gym has, and what is under repair.";
+        ViewData["Entity"] = "equipment";
+        ViewData["ModuleId"] = Modules.Equipment;
+        return View();
+    }
+}
+
 public class StaffAttendanceController : Controller
 {
     [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]

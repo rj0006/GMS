@@ -85,3 +85,32 @@ public class StaffAttendanceApiController(StaffAttendanceRepository attendance, 
 
     private string ScanUrl(string token) => $"{Request.Scheme}://{Request.Host}/StaffCheckIn?code={token}";
 }
+
+[Route("api/equipment")]
+public class EquipmentApiController(EquipmentRepository equipment, EquipmentService service, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet]
+    [CheckPermission(Modules.Equipment, PermissionAction.View)]
+    public async Task<IActionResult> List([FromQuery] PagedRequest req) =>
+        Ok(ApiResponse.Ok(await equipment.ListAsync(me.TenantId, req)));
+
+    [HttpGet("types")]
+    [CheckPermission(Modules.Equipment, PermissionAction.View)]
+    public async Task<IActionResult> Types() => Ok(ApiResponse.Ok(await equipment.TypesAsync()));
+
+    [HttpGet("{id:long}")]
+    [CheckPermission(Modules.Equipment, PermissionAction.View)]
+    public async Task<IActionResult> Get(long id)
+    {
+        var row = await equipment.GetAsync(me.TenantId, id);
+        return row == null ? NotFoundReply("Equipment not found.") : Ok(ApiResponse.Ok(row));
+    }
+
+    [HttpPost]
+    [CheckPermission(Modules.Equipment, PermissionAction.Add)]
+    public async Task<IActionResult> Add(EquipmentSaveRequest req) => Reply(await service.SaveAsync(null, req));
+
+    [HttpPut("{id:long}")]
+    [CheckPermission(Modules.Equipment, PermissionAction.Edit)]
+    public async Task<IActionResult> Update(long id, EquipmentSaveRequest req) => Reply(await service.SaveAsync(id, req));
+}

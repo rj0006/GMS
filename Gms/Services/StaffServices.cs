@@ -130,3 +130,29 @@ public class StaffAttendanceService(IDbSession db, StaffAttendanceRepository att
         return ApiResponse.Ok(staffId, "Attendance saved.");
     }
 }
+
+public class EquipmentService(IDbSession db, EquipmentRepository equipment, ICurrentUser me)
+{
+    public async Task<ApiResponse<long>> SaveAsync(long? id, EquipmentSaveRequest req)
+    {
+        var typeId = req.EquipmentTypeId!.Value;
+        if (!await equipment.TypeExistsAsync(typeId))
+            return ApiResponse.Fail<long>("Choose equipment from the list.");
+        if (req.UnderRepair > req.Quantity)
+            return ApiResponse.Fail<long>("Under repair cannot be more than the total count.");
+        if (await equipment.TypeUsedAsync(me.TenantId, typeId, id))
+            return ApiResponse.Fail<long>("This equipment is already in your list. Edit its count instead.");
+
+        if (id == null)
+            id = await equipment.InsertAsync(me.TenantId, req, me.UserId);
+        else
+        {
+            if (await equipment.GetAsync(me.TenantId, id.Value) == null)
+                return ApiResponse.Fail<long>("Equipment not found.");
+            await equipment.UpdateAsync(me.TenantId, id.Value, req, me.UserId);
+        }
+
+        await db.CommitAsync();
+        return ApiResponse.Ok(id.Value, "Equipment saved.");
+    }
+}
