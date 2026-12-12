@@ -142,7 +142,7 @@
                 const key = d => `${monthInput.value}-${String(d).padStart(2, '0')}`;
                 const byStaff = {};
                 result.data.rows.forEach(r => { (byStaff[r.staffId] ||= {})[r.workDate] = r; });
-                const head = '<tr><th class="text-start">Name</th>' + Array.from({ length: days }, (_, i) => `<th>${i + 1}</th>`).join('') + '<th>Present</th><th>Late</th><th>Hours</th></tr>';
+                const head = '<tr><th class="text-start">Name</th><th>Present</th><th>Late</th><th>Hours</th>' + Array.from({ length: days }, (_, i) => `<th>${i + 1}</th>`).join('') + '</tr>';
                 const body = result.data.staff.map(s => {
                     let present = 0, late = 0, minutes = 0;
                     const cells = Array.from({ length: days }, (_, i) => {
@@ -153,7 +153,7 @@
                         if (r.checkOut) minutes += Math.round((new Date(r.checkOut) - new Date(r.checkIn)) / 60000);
                         return r.lateMinutes ? `<td class="text-warning fw-semibold" title="Late ${r.lateMinutes} min">L</td>` : '<td class="text-success fw-semibold">P</td>';
                     }).join('');
-                    return `<tr><td class="text-start text-nowrap">${TG.esc(s.name)}</td>${cells}<td class="fw-semibold">${present}</td><td>${late}</td><td>${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}</td></tr>`;
+                    return `<tr><td class="text-start text-nowrap">${TG.esc(s.name)}</td><td class="fw-semibold">${present}</td><td>${late}</td><td>${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}</td>${cells}</tr>`;
                 }).join('');
                 $('sa_month_table').innerHTML = `<thead>${head}</thead><tbody>${body || `<tr><td colspan="${days + 4}" class="tg-empty">No staff.</td></tr>`}</tbody>`;
             }
