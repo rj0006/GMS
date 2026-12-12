@@ -286,3 +286,21 @@ public class ClientDietController(ClientRepository clients, ClientTrackingReposi
         }));
     }
 }
+
+[Route("api/client/diet-plans")]
+public class ClientDietPlansController(ClientDietPlanRepository plans, ClientDietPlanService service) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(ApiResponse.Ok(await plans.ListAsync()));
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id)
+    {
+        var plan = await plans.GetJsonAsync(id);
+        return plan == null ? NotFoundReply("Plan not found.") : Ok(ApiResponse.Ok(plan));
+    }
+
+    [HttpPost("generate")]
+    public async Task<IActionResult> Generate(ClientPlanGenerateRequest req) =>
+        await WithSqlRules(async () => Reply(await service.GenerateAsync(req.TenantId)));
+}

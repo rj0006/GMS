@@ -246,3 +246,58 @@ public class MemberProgressApiController(MemberProgressRepository progress, ICur
     [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
     public async Task<IActionResult> Get(long memberId) => Ok(ApiResponse.Ok(await progress.GetAsync(me.TenantId, memberId)));
 }
+
+[Route("api/diet-plans")]
+public class DietPlansApiController(
+    DietPlanRepository plans, DietPlanService service, FoodRepository foods, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet("templates")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.View)]
+    public async Task<IActionResult> Templates() => Ok(ApiResponse.Ok(await plans.ListAsync(me.TenantId, null, true)));
+
+    [HttpGet("member/{memberId:long}")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.View)]
+    public async Task<IActionResult> ForMember(long memberId)
+    {
+        var active = (await plans.ListAsync(me.TenantId, memberId, false)).FirstOrDefault();
+        return Ok(ApiResponse.Ok(active == null ? null : await plans.GetJsonAsync(me.TenantId, active.Id)));
+    }
+
+    [HttpGet("foods")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.View)]
+    public async Task<IActionResult> Foods([FromQuery] string? search, [FromQuery] string? category, [FromQuery] string? diet) =>
+        Ok(ApiResponse.Ok(await foods.ListAsync(search, category, diet)));
+
+    [HttpGet("{id:long}")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.View)]
+    public async Task<IActionResult> Get(long id)
+    {
+        var plan = await plans.GetJsonAsync(me.TenantId, id);
+        return plan == null ? NotFoundReply("Plan not found.") : Ok(ApiResponse.Ok(plan));
+    }
+
+    [HttpPost("targets")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.View)]
+    public async Task<IActionResult> Targets(DietGenerateRequest req) => Reply(await service.TargetsAsync(req));
+
+    [HttpPost("generate")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.Add)]
+    public async Task<IActionResult> Generate(DietGenerateRequest req) => await WithSqlRules(async () => Reply(await service.GenerateAsync(req)));
+
+    [HttpPut("{id:long}")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.Edit)]
+    public async Task<IActionResult> Update(long id, DietPlanSaveRequest req) => await WithSqlRules(async () =>
+        await plans.ReplaceAsync(me.TenantId, me.UserId, id, req.Name, req.Meals)
+            ? Ok(ApiResponse.Ok(id, "Plan saved."))
+            : NotFoundReply("Plan not found."));
+
+    [HttpPost("{id:long}/assign")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.Add)]
+    public async Task<IActionResult> Assign(long id, PlanAssignRequest req) => await WithSqlRules(async () =>
+        Ok(ApiResponse.Ok(await plans.AssignAsync(me.TenantId, me.UserId, id, req.MemberId), "Plan given to the member.")));
+
+    [HttpPost("{id:long}/archive")]
+    [CheckPermission(Modules.DietPlans, PermissionAction.Edit)]
+    public async Task<IActionResult> Archive(long id) =>
+        await plans.ArchiveAsync(me.TenantId, me.UserId, id) ? Ok(ApiResponse.Ok("Plan removed.")) : NotFoundReply("Plan not found.");
+}

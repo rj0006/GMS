@@ -95,3 +95,90 @@ public class ClientWorkoutPlanRow
     public int DaysPerWeek { get; set; }
     public DateOnly StartedOn { get; set; }
 }
+
+public class PlanMealItemSave
+{
+    [Required]
+    public long? FoodId { get; set; }
+
+    [Range(0.5, 20)]
+    public decimal Servings { get; set; } = 1;
+
+    [StringLength(300)]
+    public string? Note { get; set; }
+}
+
+public class PlanMealSave
+{
+    [StringLength(100)]
+    public string Name { get; set; } = "";
+
+    public List<PlanMealItemSave> Items { get; set; } = [];
+}
+
+public class DietPlanSaveRequest
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+
+    [Required, MinLength(1, ErrorMessage = "A diet plan needs at least one meal."), MaxLength(8)]
+    public List<PlanMealSave> Meals { get; set; } = [];
+}
+
+public class DietGenerateRequest
+{
+    public long? MemberId { get; set; }
+
+    [StringLength(100)]
+    public string? Name { get; set; }
+
+    [RegularExpression(ClientRules.GoalPattern, ErrorMessage = "Select the goal.")]
+    public string? Goal { get; set; }
+
+    [Required, RegularExpression("^(VEG|EGG|NONVEG)$", ErrorMessage = "Select the food type.")]
+    public string FoodType { get; set; } = "VEG";
+
+    [Range(1, 7)]
+    public int DaysPerWeek { get; set; } = 3;
+
+    [Range(20, 400, ErrorMessage = "Weight must be between 20 and 400 kg.")]
+    public decimal? WeightKg { get; set; }
+
+    [Range(80, 250, ErrorMessage = "Height must be between 80 and 250 cm.")]
+    public decimal? HeightCm { get; set; }
+
+    [Range(12, 90)]
+    public int? Age { get; set; }
+
+    [RegularExpression("^[MFO]$")]
+    public string? Gender { get; set; }
+
+    [StringLength(300)]
+    public string? Dislikes { get; set; }
+}
+
+public class DietPlanListRow
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? Goal { get; set; }
+    public string FoodType { get; set; } = "";
+    public int KcalTarget { get; set; }
+    public int ProteinTargetG { get; set; }
+    public long? MemberId { get; set; }
+    public string? MemberName { get; set; }
+    public string Status { get; set; } = "";
+    public DateOnly StartedOn { get; set; }
+}
+
+public class ClientDietPlanRow
+{
+    public long PlanId { get; set; }
+    public long TenantId { get; set; }
+    public string GymName { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Goal { get; set; }
+    public int KcalTarget { get; set; }
+    public int ProteinTargetG { get; set; }
+    public DateOnly StartedOn { get; set; }
+}
