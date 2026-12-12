@@ -1,0 +1,40 @@
+<partial name="_MasterShell" />
+
+@section Scripts {
+    <script src="~/js/master.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            const { canAdd, canEdit } = window.masterPage;
+
+            TG.master({
+                entity: 'staff member', apiUrl: '/api/staff', canAdd, canEdit, sortBy: 'name', modalSize: 'md',
+                cardTitle: r => TG.esc(r.name),
+                columns: [
+                    { key: 'name', title: 'Name', sortable: true, card: false },
+                    { key: 'designation', title: 'Designation', sortable: true },
+                    { key: 'mobile', title: 'Mobile' },
+                    { key: 'shiftStart', title: 'Shift', render: r => r.shiftStart ? `${TG.esc(r.shiftStart)} - ${TG.esc(r.shiftEnd || '')}` : '' },
+                    { key: 'joinDate', title: 'Joined', sortable: true, render: r => TG.formatDate(r.joinDate) },
+                    { key: 'isActive', title: 'Status', sortable: true, render: r => TG.statusBadge(r.isActive) }
+                ],
+                fields: [
+                    { name: 'name', label: 'Name', required: true, maxlength: 100, col: 12 },
+                    { name: 'mobile', label: 'Mobile', required: true, maxlength: 10, inputmode: 'numeric', col: 6 },
+                    { name: 'designation', label: 'Designation', type: 'select', required: true, blank: 'Select…', col: 6,
+                        options: ['Trainer', 'Manager', 'Front Desk', 'Sales', 'Cleaner', 'Other'].map(v => [v, v]) },
+                    { name: 'shiftStart', label: 'Shift starts', type: 'time', col: 6 },
+                    { name: 'shiftEnd', label: 'Shift ends', type: 'time', col: 6 },
+                    { name: 'salaryType', label: 'Salary', type: 'select', blank: 'Not set', col: 6,
+                        options: [['MONTHLY', 'Monthly'], ['DAILY', 'Per day'], ['HOURLY', 'Per hour']] },
+                    { name: 'salaryAmount', label: 'Amount', type: 'number', min: 0, step: '0.01', numeric: true, col: 6, showIf: d => !!d.salaryType },
+                    { name: 'joinDate', label: 'Joining date', type: 'date', col: 6 },
+                    { name: 'userId', label: 'Sign-in user', type: 'select', blank: 'None', col: 6, numeric: true,
+                        optionsUrl: '/api/staff/user-options', hint: 'Needed for QR check-in from the staff phone.' },
+                    { name: 'isActive', label: 'Active', type: 'checkbox', col: 12 }
+                ]
+            });
+        })();
+    </script>
+}

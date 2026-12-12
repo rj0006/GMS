@@ -105,6 +105,9 @@
         day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timeZone()
     }).format(new Date(v));
 
+    TG.formatTime = v => !v ? '' : new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: timeZone() }).format(new Date(v));
+    TG.timeValue = v => !v ? '' : new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timeZone() }).format(new Date(v));
+
     // global fetch wrapper: CSRF header + toast for >= 500 only
     const nativeFetch = window.fetch.bind(window);
     window.fetch = async function (input, init = {}) {

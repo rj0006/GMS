@@ -24,6 +24,8 @@ public static class Modules
     public const int Plans = 11;
     public const int Payments = 12;
     public const int Attendance = 13;
+    public const int Staff = 20;
+    public const int StaffAttendance = 21;
 }
 
 public enum PermissionAction

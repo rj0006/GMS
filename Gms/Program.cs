@@ -52,6 +52,8 @@ builder.Services.AddScoped<PaymentRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
 builder.Services.AddScoped<DashboardRepository>();
 builder.Services.AddScoped<CompanyRepository>();
+builder.Services.AddScoped<StaffRepository>();
+builder.Services.AddScoped<StaffAttendanceRepository>();
 builder.Services.AddSingleton<FileStorageService>();
 
 // ---- services ----
@@ -66,6 +68,8 @@ builder.Services.AddScoped<ShellService>();
 builder.Services.AddScoped<PlanService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<StaffService>();
+builder.Services.AddScoped<StaffAttendanceService>();
 builder.Services.AddSingleton<JwtTokenService>();
 
 // ---- hosting behind Nginx ----

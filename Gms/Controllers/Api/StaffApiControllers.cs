@@ -1,0 +1,87 @@
+using Microsoft.AspNetCore.Mvc;
+using Gms.Data;
+using Gms.Infrastructure;
+using Gms.Infrastructure.Auth;
+using Gms.Models.Dto;
+using Gms.Services;
+
+namespace Gms.Controllers.Api;
+
+[Route("api/staff")]
+public class StaffApiController(StaffRepository staff, StaffService service, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet]
+    [CheckPermission(Modules.Staff, PermissionAction.View)]
+    public async Task<IActionResult> List([FromQuery] PagedRequest req) =>
+        Ok(ApiResponse.Ok(await staff.ListAsync(me.TenantId, req)));
+
+    [HttpGet("user-options")]
+    [CheckPermission(Modules.Staff, PermissionAction.View)]
+    public async Task<IActionResult> UserOptions() => Ok(ApiResponse.Ok(await staff.UserOptionsAsync(me.TenantId)));
+
+    [HttpGet("{id:long}")]
+    [CheckPermission(Modules.Staff, PermissionAction.View)]
+    public async Task<IActionResult> Get(long id)
+    {
+        var row = await staff.GetAsync(me.TenantId, id);
+        return row == null ? NotFoundReply("Staff member not found.") : Ok(ApiResponse.Ok(row));
+    }
+
+    [HttpPost]
+    [CheckPermission(Modules.Staff, PermissionAction.Add)]
+    public async Task<IActionResult> Add(StaffSaveRequest req) => Reply(await service.SaveAsync(null, req));
+
+    [HttpPut("{id:long}")]
+    [CheckPermission(Modules.Staff, PermissionAction.Edit)]
+    public async Task<IActionResult> Update(long id, StaffSaveRequest req) => Reply(await service.SaveAsync(id, req));
+}
+
+[Route("api/staff-attendance")]
+public class StaffAttendanceApiController(StaffAttendanceRepository attendance, StaffAttendanceService service, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet("day")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]
+    public async Task<IActionResult> Day([FromQuery] DateOnly? date) =>
+        Ok(ApiResponse.Ok(await attendance.ListDayAsync(me.TenantId, date ?? TenantClock.Today(me.TimeZone))));
+
+    [HttpGet("month")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]
+    public async Task<IActionResult> Month([FromQuery] int year, [FromQuery] int month)
+    {
+        if (year < 2000 || year > 2100 || month < 1 || month > 12)
+            return BadRequest(ApiResponse.Fail("Choose a valid month."));
+        var first = new DateOnly(year, month, 1);
+        var (staff, rows) = await attendance.MonthAsync(me.TenantId, first, first.AddMonths(1).AddDays(-1));
+        return Ok(ApiResponse.Ok(new { staff, rows }));
+    }
+
+    [HttpPost("check-in")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.Add)]
+    public async Task<IActionResult> CheckIn(StaffActionRequest req) => Reply(await service.CheckInAsync(req.StaffId!.Value, "MANUAL"));
+
+    [HttpPost("check-out")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.Add)]
+    public async Task<IActionResult> CheckOut(StaffActionRequest req) => Reply(await service.CheckOutAsync(req.StaffId!.Value));
+
+    [HttpPut]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.Edit)]
+    public async Task<IActionResult> Save(StaffAttendanceEditRequest req) => Reply(await service.SaveManualAsync(req));
+
+    [HttpGet("qr")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]
+    public async Task<IActionResult> Qr() => Ok(ApiResponse.Ok(new { url = ScanUrl(await attendance.GetTokenAsync(me.TenantId)) }));
+
+    [HttpPost("qr/new")]
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.Edit)]
+    public async Task<IActionResult> NewQr([FromServices] IDbSession db)
+    {
+        var token = await attendance.NewTokenAsync(me.TenantId, me.UserId);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(new { url = ScanUrl(token) }, "A new QR code is ready. Print it again."));
+    }
+
+    [HttpPost("scan")]
+    public async Task<IActionResult> Scan(StaffScanRequest req) => Reply(await service.ScanAsync(req.Code));
+
+    private string ScanUrl(string token) => $"{Request.Scheme}://{Request.Host}/StaffCheckIn?code={token}";
+}

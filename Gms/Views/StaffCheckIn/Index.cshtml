@@ -1,0 +1,23 @@
+<div class="tg-page-header"><div><h1 class="tg-page-title">Staff check-in</h1></div></div>
+<div class="tg-card"><div class="tg-card-body text-center py-5">
+    <div id="sc_icon" class="display-4 text-muted"><span class="spinner-border"></span></div>
+    <h2 id="sc_title" class="h4 mt-3">Please wait…</h2>
+    <p id="sc_text" class="text-muted mb-0"></p>
+</div></div>
+
+@section Scripts {
+    <script>window.scanPage = { code: @Json.Serialize(ViewData["Code"] as string ?? "") };</script>
+    <script>
+        (async function () {
+            const set = (ok, title, text) => {
+                document.getElementById('sc_icon').innerHTML = `<i class="bi ${ok ? 'bi-check-circle text-success' : 'bi-x-circle text-danger'}"></i>`;
+                document.getElementById('sc_title').textContent = title;
+                document.getElementById('sc_text').textContent = text;
+            };
+            const result = await TG.api('/api/staff-attendance/scan', { method: 'POST', body: { code: window.scanPage.code } });
+            if (result.serverError) { set(false, 'Something went wrong', 'Please try again.'); return; }
+            if (!result.success) { set(false, 'Not done', result.message); return; }
+            set(true, result.data.action === 'IN' ? 'Checked in' : 'Checked out', `${result.data.name} at ${TG.formatTime(result.data.at)}`);
+        })();
+    </script>
+}

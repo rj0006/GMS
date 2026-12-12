@@ -1,0 +1,196 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.StaffAttendance, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.StaffAttendance, PermissionAction.Edit);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Staff Attendance</h1>
+        <p class="tg-page-subtitle">Staff scan the QR code with their phone, or you can mark them here.</p>
+    </div>
+    <div class="tg-page-actions">
+        <button id="sa_qr" type="button" class="btn btn-light"><i class="bi bi-qr-code me-1"></i>QR code</button>
+    </div>
+</div>
+
+<ul class="nav nav-tabs tg-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" id="sa_tab_day" type="button" data-bs-toggle="tab" data-bs-target="#sa_pane_day" role="tab">Day</button></li>
+    <li class="nav-item"><button class="nav-link" id="sa_tab_month" type="button" data-bs-toggle="tab" data-bs-target="#sa_pane_month" role="tab">Month</button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="sa_pane_day" role="tabpanel">
+        <div class="tg-toolbar">
+            <div class="tg-toolbar-left"><input id="sa_date" type="date" class="form-control" aria-label="Date" /></div>
+        </div>
+        <div class="tg-table-wrap">
+            <table class="table table-sm table-hover align-middle mb-0 tg-table">
+                <thead><tr><th>Name</th><th>Shift</th><th>In</th><th>Out</th><th>Late</th><th class="text-end">Actions</th></tr></thead>
+                <tbody id="sa_day_body"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="tab-pane fade" id="sa_pane_month" role="tabpanel">
+        <div class="tg-toolbar">
+            <div class="tg-toolbar-left"><input id="sa_month" type="month" class="form-control" aria-label="Month" /></div>
+            <div class="small text-muted">P present, L late, - no record. Hours count only days with a check-out.</div>
+        </div>
+        <div class="tg-table-wrap"><table class="table table-sm align-middle mb-0 tg-table text-center" id="sa_month_table"></table></div>
+    </div>
+</div>
+
+<div class="modal fade" id="sa_edit_modal" tabindex="-1" aria-labelledby="sa_edit_title" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <form class="modal-content" id="sa_edit_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="sa_edit_title">Attendance</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="staffId" data-type="number" />
+                <input type="hidden" name="workDate" />
+                <div class="mb-2"><label for="sa_in" class="form-label">Check-in *</label><input id="sa_in" name="checkIn" type="time" class="form-control" required /></div>
+                <div class="mb-2"><label for="sa_out" class="form-label">Check-out</label><input id="sa_out" name="checkOut" type="time" class="form-control" /></div>
+                <div><label for="sa_note" class="form-label">Note</label><input id="sa_note" name="note" class="form-control" maxlength="200" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="sa_edit_save" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="sa_qr_modal" tabindex="-1" aria-labelledby="sa_qr_title" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="sa_qr_title">Staff QR code</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body text-center">
+                <div id="sa_qr_image" class="mx-auto" style="max-width: 240px;"></div>
+                <p class="small text-muted mt-2 mb-0">Print it and stick it at the gym entrance. Staff must be signed in on their phone.</p>
+            </div>
+            <div class="modal-footer">
+                @if (canEdit)
+                {
+                    <button id="sa_qr_new" type="button" class="btn btn-light me-auto">New code</button>
+                }
+                <button id="sa_qr_print" type="button" class="btn btn-primary"><i class="bi bi-printer me-1"></i>Print</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/qrcode/qrcode.js"></script>
+    <script>window.staffAttPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit) };</script>
+    <script>
+        (function () {
+            'use strict';
+            const { canAdd, canEdit } = window.staffAttPage;
+            const $ = id => document.getElementById(id);
+            const dateInput = $('sa_date'), monthInput = $('sa_month');
+            const today = TG.today();
+            dateInput.value = today;
+            monthInput.value = today.slice(0, 7);
+            let rows = [];
+
+            const cell = v => v ? TG.esc(v) : '<span class="text-muted">-</span>';
+
+            async function loadDay() {
+                const result = await TG.api('/api/staff-attendance/day?date=' + dateInput.value);
+                if (!result.success) { TG.notify(result); return; }
+                rows = result.data;
+                $('sa_day_body').innerHTML = rows.length ? rows.map(r => {
+                    const isToday = dateInput.value === today;
+                    const actions = [];
+                    if (canAdd && isToday && !r.attendanceId) actions.push(`<button type="button" class="btn btn-primary btn-sm" data-in="${r.staffId}">Check in</button>`);
+                    if (canAdd && isToday && r.attendanceId && !r.checkOut) actions.push(`<button type="button" class="btn btn-light btn-sm" data-out="${r.staffId}">Check out</button>`);
+                    if (canEdit) actions.push(`<button type="button" class="btn btn-light btn-sm" data-edit="${r.staffId}" aria-label="Edit"><i class="bi bi-pencil"></i></button>`);
+                    return `<tr><td>${TG.esc(r.name)}<div class="small text-muted">${TG.esc(r.designation)}</div></td>
+                        <td>${cell(r.shiftStart)}</td><td>${r.checkIn ? TG.formatTime(r.checkIn) : cell('')}</td><td>${r.checkOut ? TG.formatTime(r.checkOut) : cell('')}</td>
+                        <td>${r.lateMinutes ? `<span class="tg-badge tg-soft-warning">${r.lateMinutes} min</span>` : cell('')}</td>
+                        <td class="text-end text-nowrap">${actions.join(' ')}</td></tr>`;
+                }).join('') : '<tr><td colspan="6" class="tg-empty">No staff yet. Add staff from the Staff List.</td></tr>';
+            }
+
+            $('sa_day_body').addEventListener('click', async e => {
+                const inBtn = e.target.closest('[data-in]'), outBtn = e.target.closest('[data-out]'), editBtn = e.target.closest('[data-edit]');
+                if (inBtn || outBtn) {
+                    const btn = inBtn || outBtn;
+                    await TG.busy(btn, async () => {
+                        const result = await TG.api(`/api/staff-attendance/${inBtn ? 'check-in' : 'check-out'}`, { method: 'POST', body: { staffId: Number((inBtn || outBtn).dataset[inBtn ? 'in' : 'out']) } });
+                        if (TG.notify(result, 'Done')) loadDay();
+                    });
+                } else if (editBtn) openEdit(rows.find(r => r.staffId === Number(editBtn.dataset.edit)));
+            });
+            dateInput.addEventListener('change', loadDay);
+
+            const editModal = new bootstrap.Modal($('sa_edit_modal'));
+            const editForm = $('sa_edit_form');
+            function openEdit(r) {
+                $('sa_edit_title').textContent = r.name;
+                TG.fillForm(editForm, { staffId: r.staffId, workDate: dateInput.value, checkIn: TG.timeValue(r.checkIn), checkOut: TG.timeValue(r.checkOut), note: r.note });
+                editModal.show();
+            }
+            editForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('sa_edit_save'), async () => {
+                    if (TG.notify(await TG.api('/api/staff-attendance', { method: 'PUT', body: TG.readForm(editForm) }))) { editModal.hide(); loadDay(); loadMonth(); }
+                });
+            });
+
+            async function loadMonth() {
+                const [year, month] = monthInput.value.split('-').map(Number);
+                const result = await TG.api(`/api/staff-attendance/month?year=${year}&month=${month}`);
+                if (!result.success) { TG.notify(result); return; }
+                const days = new Date(year, month, 0).getDate();
+                const key = d => `${monthInput.value}-${String(d).padStart(2, '0')}`;
+                const byStaff = {};
+                result.data.rows.forEach(r => { (byStaff[r.staffId] ||= {})[r.workDate] = r; });
+                const head = '<tr><th class="text-start">Name</th>' + Array.from({ length: days }, (_, i) => `<th>${i + 1}</th>`).join('') + '<th>Present</th><th>Late</th><th>Hours</th></tr>';
+                const body = result.data.staff.map(s => {
+                    let present = 0, late = 0, minutes = 0;
+                    const cells = Array.from({ length: days }, (_, i) => {
+                        const date = key(i + 1), r = (byStaff[s.id] || {})[date];
+                        if (!r) return '<td class="text-muted">-</td>';
+                        present++;
+                        if (r.lateMinutes) late++;
+                        if (r.checkOut) minutes += Math.round((new Date(r.checkOut) - new Date(r.checkIn)) / 60000);
+                        return r.lateMinutes ? `<td class="text-warning fw-semibold" title="Late ${r.lateMinutes} min">L</td>` : '<td class="text-success fw-semibold">P</td>';
+                    }).join('');
+                    return `<tr><td class="text-start text-nowrap">${TG.esc(s.name)}</td>${cells}<td class="fw-semibold">${present}</td><td>${late}</td><td>${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}</td></tr>`;
+                }).join('');
+                $('sa_month_table').innerHTML = `<thead>${head}</thead><tbody>${body || `<tr><td colspan="${days + 4}" class="tg-empty">No staff.</td></tr>`}</tbody>`;
+            }
+            monthInput.addEventListener('change', loadMonth);
+            $('sa_tab_month').addEventListener('shown.bs.tab', loadMonth);
+
+            const qrModal = new bootstrap.Modal($('sa_qr_modal'));
+            let qrSvg = '';
+            function showQr(url) {
+                const qr = qrcode(0, 'M');
+                qr.addData(url);
+                qr.make();
+                qrSvg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+                $('sa_qr_image').innerHTML = qrSvg;
+            }
+            $('sa_qr').addEventListener('click', async () => {
+                const result = await TG.api('/api/staff-attendance/qr');
+                if (!result.success) { TG.notify(result); return; }
+                showQr(result.data.url);
+                qrModal.show();
+            });
+            const newQr = $('sa_qr_new');
+            if (newQr) newQr.addEventListener('click', async () => {
+                if (!await TG.confirm('Make a new QR code? The printed code will stop working.', { okText: 'New code' })) return;
+                const result = await TG.api('/api/staff-attendance/qr/new', { method: 'POST' });
+                if (TG.notify(result, 'Done')) showQr(result.data.url);
+            });
+            $('sa_qr_print').addEventListener('click', () => {
+                const w = window.open('', '_blank');
+                if (!w) return;
+                w.document.write(`<title>Staff QR code</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>Staff check-in</h2><div style="width:320px;margin:auto">${qrSvg}</div><p>Scan with your phone to check in or out.</p>`);
+                w.document.close();
+                w.focus();
+                w.print();
+            });
+
+            loadDay();
+        })();
+    </script>
+}

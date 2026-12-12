@@ -66,6 +66,39 @@ public class MembersController : Controller
     }
 }
 
+public class StaffController : Controller
+{
+    [CheckPermission(Modules.Staff, PermissionAction.View)]
+    public IActionResult Index()
+    {
+        ViewData["Title"] = "Staff";
+        ViewData["Subtitle"] = "Trainers, front desk and other staff.";
+        ViewData["Entity"] = "staff";
+        ViewData["ModuleId"] = Modules.Staff;
+        return View();
+    }
+}
+
+public class StaffAttendanceController : Controller
+{
+    [CheckPermission(Modules.StaffAttendance, PermissionAction.View)]
+    public IActionResult Index()
+    {
+        ViewData["Title"] = "Staff Attendance";
+        return View();
+    }
+}
+
+public class StaffCheckInController : Controller
+{
+    public IActionResult Index(string? code)
+    {
+        ViewData["Title"] = "Staff check-in";
+        ViewData["Code"] = code;
+        return View();
+    }
+}
+
 public class GymSetupController : Controller
 {
     [CheckPermission(Modules.GymSetup, PermissionAction.View)]

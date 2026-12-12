@@ -58,6 +58,13 @@
       "files": [
         "dist/jquery-ui.min.js"
       ]
+    },
+    {
+      "library": "qrcode-generator@1.4.4",
+      "destination": "wwwroot/lib/qrcode/",
+      "files": [
+        "qrcode.js"
+      ]
     }
   ]
 }
