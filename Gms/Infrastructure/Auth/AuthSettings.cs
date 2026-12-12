@@ -11,6 +11,7 @@ public class AuthSettings
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 30;
     public int RememberMeDays { get; set; } = 30;
+    public int ClientRefreshDays { get; set; } = 90;
     public int SessionHours { get; set; } = 12;
     public int MaxFailedAttempts { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 15;

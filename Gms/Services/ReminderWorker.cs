@@ -1,7 +1,4 @@
-using System.Net;
-using System.Net.Mail;
 using Dapper;
-using Microsoft.Extensions.Options;
 using Npgsql;
 using Gms.Infrastructure;
 
@@ -20,13 +17,11 @@ public class ReminderRow
     public string? GymPhone { get; set; }
 }
 
-public class ReminderWorker(NpgsqlDataSource dataSource, IOptions<SmtpSettings> options, ILogger<ReminderWorker> log) : BackgroundService
+public class ReminderWorker(NpgsqlDataSource dataSource, MailSender mail, ILogger<ReminderWorker> log) : BackgroundService
 {
-    private readonly SmtpSettings _smtp = options.Value;
-
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        if (!_smtp.IsConfigured)
+        if (!mail.IsConfigured)
         {
             log.LogInformation("Email reminders are off: Smtp:Host and Smtp:From are not set.");
             return;
@@ -62,26 +57,9 @@ public class ReminderWorker(NpgsqlDataSource dataSource, IOptions<SmtpSettings> 
         var when = row.Kind == "EXPIRY_0" ? "ends today" : "ends in 3 days, on " + endDate;
         var contact = string.IsNullOrWhiteSpace(row.GymPhone) ? "" : $"\nFor any help, call us on {row.GymPhone}.";
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(_smtp.From, row.GymName),
-            Subject = $"Your {row.GymName} membership {(row.Kind == "EXPIRY_0" ? "ends today" : "ends in 3 days")}",
-            Body = $"Hello {row.MemberName},\n\nYour {row.PlanName} plan at {row.GymName} {when}.\nPlease renew to continue without a break.{contact}\n\nThank you,\n{row.GymName}"
-        };
-        message.To.Add(row.Email);
-
-        try
-        {
-            using var client = new SmtpClient(_smtp.Host, _smtp.Port) { EnableSsl = _smtp.EnableSsl, Timeout = 30000 };
-            if (_smtp.User != "")
-                client.Credentials = new NetworkCredential(_smtp.User, _smtp.Password);
-            await client.SendMailAsync(message);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            log.LogWarning(ex, "Reminder mail failed for membership {Id}.", row.MembershipId);
-            return false;
-        }
+        return await mail.SendAsync(row.Email,
+            row.GymName,
+            $"Your {row.GymName} membership {(row.Kind == "EXPIRY_0" ? "ends today" : "ends in 3 days")}",
+            $"Hello {row.MemberName},\n\nYour {row.PlanName} plan at {row.GymName} {when}.\nPlease renew to continue without a break.{contact}\n\nThank you,\n{row.GymName}");
     }
 }

@@ -40,6 +40,10 @@ builder.Services.AddSingleton(appDataSource);
 builder.Services.Configure<SmtpSettings>(config.GetSection(SmtpSettings.Section));
 builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.AddScoped<IDbSession, DbSession>();
+builder.Services.AddScoped<IClientDbSession, ClientDbSession>();
+builder.Services.AddScoped<ICurrentClient, CurrentClient>();
+builder.Services.AddScoped<ClientAuthRepository>();
+builder.Services.AddScoped<ClientRepository>();
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<LookupRepository>();
 builder.Services.AddScoped<ErrorLogRepository>();
@@ -75,6 +79,8 @@ builder.Services.AddScoped<EquipmentService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<StaffAttendanceService>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<MailSender>();
+builder.Services.AddScoped<ClientAuthService>();
 
 // ---- hosting behind Nginx ----
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -141,7 +147,9 @@ builder.Services
 
 // Everything requires a signed-in user unless marked [AllowAnonymous].
 builder.Services.AddAuthorizationBuilder()
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
+        .RequireAssertion(ctx => !ctx.User.HasClaim(AppClaims.Actor, AppClaims.ActorClient)).Build())
+    .AddPolicy(AppClaims.ClientPolicy, p => p.RequireAuthenticatedUser().RequireClaim(AppClaims.Actor, AppClaims.ActorClient));
 
 builder.Services.AddAntiforgery(o => o.HeaderName = "X-CSRF-TOKEN");
 
@@ -152,6 +160,9 @@ builder.Services.AddRateLimiter(o =>
     o.OnRejected = (ctx, _) => new ValueTask(AppCookieEvents.WriteJson(ctx.HttpContext.Response,
         StatusCodes.Status429TooManyRequests, "Too many attempts. Please wait a minute and try again."));
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("clientauth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("signup", ctx => RateLimitPartition.GetFixedWindowLimiter(

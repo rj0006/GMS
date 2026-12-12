@@ -11,6 +11,10 @@ public static class AppClaims
     public const string Culture = "Culture";
     public const string TimeZone = "TimeZone";
     public const string SecurityStamp = "SecurityStamp";
+    public const string ClientId = "ClientId";
+    public const string Actor = "Actor";
+    public const string ActorClient = "client";
+    public const string ClientPolicy = "Client";
 }
 
 // Module ids; must match the rows seeded in 004_lookups.sql.
