@@ -45,6 +45,7 @@ builder.Services.AddScoped<ICurrentClient, CurrentClient>();
 builder.Services.AddScoped<ClientAuthRepository>();
 builder.Services.AddScoped<ClientRepository>();
 builder.Services.AddScoped<ClientGymRepository>();
+builder.Services.AddScoped<ClientTrackingRepository>();
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<LookupRepository>();
 builder.Services.AddScoped<ErrorLogRepository>();

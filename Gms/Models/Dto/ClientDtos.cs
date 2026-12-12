@@ -114,3 +114,73 @@ public class ClientActionRow
     public string? Message { get; set; }
     public string? GymName { get; set; }
 }
+
+public class MeasurementRequest
+{
+    public DateOnly? MeasuredOn { get; set; }
+
+    [Range(20, 400)] public decimal? WeightKg { get; set; }
+    [Range(20, 300)] public decimal? WaistCm { get; set; }
+    [Range(20, 300)] public decimal? ChestCm { get; set; }
+    [Range(20, 300)] public decimal? HipCm { get; set; }
+    [Range(10, 100)] public decimal? ArmCm { get; set; }
+    [Range(10, 150)] public decimal? ThighCm { get; set; }
+    [Range(2, 70)] public decimal? BodyFatPct { get; set; }
+
+    public bool IsEmpty => WeightKg == null && WaistCm == null && ChestCm == null && HipCm == null && ArmCm == null && ThighCm == null && BodyFatPct == null;
+}
+
+public class MeasurementRow
+{
+    public long Id { get; set; }
+    public DateOnly MeasuredOn { get; set; }
+    public decimal? WeightKg { get; set; }
+    public decimal? WaistCm { get; set; }
+    public decimal? ChestCm { get; set; }
+    public decimal? HipCm { get; set; }
+    public decimal? ArmCm { get; set; }
+    public decimal? ThighCm { get; set; }
+    public decimal? BodyFatPct { get; set; }
+}
+
+public class WaterAddRequest
+{
+    public DateOnly? Day { get; set; }
+
+    [Range(-2000, 2000)]
+    public int Ml { get; set; } = 250;
+}
+
+public class WaterDay
+{
+    public DateOnly Day { get; set; }
+    public int Ml { get; set; }
+    public int TargetMl { get; set; }
+}
+
+public class ReminderRequest
+{
+    [Required, RegularExpression("^(WATER|MEAL|SUPPLEMENT|WORKOUT|MEASUREMENT)$", ErrorMessage = "Select the reminder type.")]
+    public string Kind { get; set; } = "";
+
+    [StringLength(100)]
+    public string? Label { get; set; }
+
+    [Required, RegularExpression("^([01][0-9]|2[0-3]):[0-5][0-9]$", ErrorMessage = "Enter the time as HH:MM.")]
+    public string TimeOfDay { get; set; } = "";
+
+    [Range(1, 127, ErrorMessage = "Choose at least one day.")]
+    public int DaysMask { get; set; } = 127;
+
+    public bool Enabled { get; set; } = true;
+}
+
+public class ClientReminderRow
+{
+    public long Id { get; set; }
+    public string Kind { get; set; } = "";
+    public string? Label { get; set; }
+    public string TimeOfDay { get; set; } = "";
+    public int DaysMask { get; set; }
+    public bool Enabled { get; set; }
+}

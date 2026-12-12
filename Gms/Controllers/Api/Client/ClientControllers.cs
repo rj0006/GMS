@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Gms.Data;
+using Gms.Infrastructure;
 using Gms.Infrastructure.Auth;
 using Gms.Models.Dto;
 
@@ -76,5 +77,97 @@ public class ClientGymsController(ClientGymRepository gyms, IClientDbSession db)
             return NotFoundReply("Gym not found.");
         await db.CommitAsync();
         return Ok(ApiResponse.Ok(req.ShareData ? "This gym can now see your progress." : "This gym can no longer see your progress."));
+    }
+}
+
+[Route("api/client/measurements")]
+public class ClientMeasurementsController(ClientTrackingRepository tracking, IClientDbSession db) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] DateOnly? from, [FromQuery] DateOnly? to) =>
+        Ok(ApiResponse.Ok(await tracking.ListMeasurementsAsync(from ?? ClientClock.Today().AddDays(-365), to ?? ClientClock.Today())));
+
+    [HttpPut]
+    public async Task<IActionResult> Save(MeasurementRequest req)
+    {
+        var day = req.MeasuredOn ?? ClientClock.Today();
+        if (req.IsEmpty)
+            return BadRequest(ApiResponse.Fail("Enter at least one value."));
+        if (!ClientClock.IsValidDay(day))
+            return BadRequest(ApiResponse.Fail("Choose a date from the last year, not in the future."));
+
+        var row = await tracking.SaveMeasurementAsync(day, req);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(row, "Saved."));
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await tracking.DeleteMeasurementAsync(id))
+            return NotFoundReply();
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok("Deleted."));
+    }
+}
+
+[Route("api/client/water")]
+public class ClientWaterController(ClientTrackingRepository tracking, IClientDbSession db) : ClientApiControllerBase
+{
+    // 35 ml per kg of body weight, in steps of one glass; 2500 ml until a weight is known.
+    private async Task<int> TargetAsync() =>
+        await tracking.LatestWeightAsync() is decimal kg ? (int)Math.Clamp(Math.Round(kg * 35 / 250) * 250, 1500, 5000) : 2500;
+
+    [HttpGet]
+    public async Task<IActionResult> Get([FromQuery] DateOnly? day)
+    {
+        var d = day ?? ClientClock.Today();
+        return Ok(ApiResponse.Ok(new WaterDay { Day = d, Ml = await tracking.WaterMlAsync(d), TargetMl = await TargetAsync() }));
+    }
+
+    // One tap adds a glass (250 ml); a negative value takes one away.
+    [HttpPost("add")]
+    public async Task<IActionResult> Add(WaterAddRequest req)
+    {
+        var day = req.Day ?? ClientClock.Today();
+        if (!ClientClock.IsValidDay(day))
+            return BadRequest(ApiResponse.Fail("Choose today or an earlier date."));
+
+        var ml = await tracking.AddWaterAsync(day, req.Ml);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(new WaterDay { Day = day, Ml = ml, TargetMl = await TargetAsync() }));
+    }
+}
+
+[Route("api/client/reminders")]
+public class ClientRemindersController(ClientTrackingRepository tracking, IClientDbSession db) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List() => Ok(ApiResponse.Ok(await tracking.ListRemindersAsync()));
+
+    [HttpPost]
+    public async Task<IActionResult> Add(ReminderRequest req)
+    {
+        var id = await tracking.InsertReminderAsync(req);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(id, "Reminder saved."));
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, ReminderRequest req)
+    {
+        if (!await tracking.UpdateReminderAsync(id, req))
+            return NotFoundReply();
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(id, "Reminder saved."));
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await tracking.DeleteReminderAsync(id))
+            return NotFoundReply();
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok("Deleted."));
     }
 }
