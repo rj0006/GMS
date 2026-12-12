@@ -184,3 +184,18 @@ public class ClientReminderRow
     public int DaysMask { get; set; }
     public bool Enabled { get; set; }
 }
+
+public class ExerciseRow
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string MuscleGroup { get; set; } = "";
+    public string Slot { get; set; } = "";
+    public string Level { get; set; } = "";
+    public bool IsCompound { get; set; }
+    public string? Cues { get; set; }
+    public string? VideoUrl { get; set; }
+    public string Equipment { get; set; } = "";
+    public bool Available { get; set; }
+}

@@ -171,3 +171,16 @@ public class ClientRemindersController(ClientTrackingRepository tracking, IClien
         return Ok(ApiResponse.Ok("Deleted."));
     }
 }
+
+[Route("api/client/exercises")]
+public class ClientExercisesController(ExerciseRepository exercises, ClientGymRepository gyms) : ClientApiControllerBase
+{
+    // With tenantId, "available" tells whether that gym has the equipment (the client must belong to the gym).
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? muscle, [FromQuery] string? slot, [FromQuery] long? tenantId)
+    {
+        if (tenantId != null && !(await gyms.ListAsync()).Any(g => g.TenantId == tenantId))
+            return NotFoundReply("Gym not found.");
+        return Ok(ApiResponse.Ok(await exercises.ListAsync(tenantId, search, muscle, slot)));
+    }
+}
