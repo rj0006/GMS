@@ -256,3 +256,33 @@ public class ClientProgressController(ClientWorkoutLogRepository logs) : ClientA
     [HttpGet("volume")]
     public async Task<IActionResult> Volume([FromQuery] int weeks = 12) => Ok(ApiResponse.Ok(await logs.WeeklyVolumeAsync(Math.Clamp(weeks, 1, 52))));
 }
+
+[Route("api/client/foods")]
+public class ClientFoodsController(FoodRepository foods) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? category, [FromQuery] string? diet) =>
+        Ok(ApiResponse.Ok(await foods.ListAsync(search, category, diet)));
+}
+
+[Route("api/client/diet")]
+public class ClientDietController(ClientRepository clients, ClientTrackingRepository tracking) : ClientApiControllerBase
+{
+    [HttpGet("targets")]
+    public async Task<IActionResult> Targets()
+    {
+        var profile = await clients.GetAsync();
+        if (profile is not { Onboarded: true, Gender: not null, BirthDate: not null, HeightCm: not null, Goal: not null, DaysPerWeek: not null })
+            return BadRequest(ApiResponse.Fail("Please complete your profile first."));
+        if (await tracking.LatestWeightAsync() is not decimal weight)
+            return BadRequest(ApiResponse.Fail("Please add your weight first."));
+
+        var age = DietCalculator.AgeOn(profile.BirthDate.Value, ClientClock.Today());
+        var t = DietCalculator.Calculate(profile.Gender, age, weight, profile.HeightCm.Value, profile.Goal, profile.DaysPerWeek.Value);
+        return Ok(ApiResponse.Ok(new DietTargetsResponse
+        {
+            Bmr = t.Bmr, Tdee = t.Tdee, Kcal = t.Kcal, ProteinG = t.ProteinG, CarbsG = t.CarbsG, FatG = t.FatG,
+            WeightKg = weight, Note = DietCalculator.Note
+        }));
+    }
+}

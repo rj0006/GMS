@@ -298,3 +298,30 @@ public class WeeklyVolumeRow
     public int Sets { get; set; }
     public decimal VolumeKg { get; set; }
 }
+
+public class FoodRow
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Diet { get; set; } = "";
+    public string Serving { get; set; } = "";
+    public decimal ServingG { get; set; }
+    public decimal Kcal { get; set; }
+    public decimal ProteinG { get; set; }
+    public decimal CarbsG { get; set; }
+    public decimal FatG { get; set; }
+}
+
+public class DietTargetsResponse
+{
+    public int Bmr { get; set; }
+    public int Tdee { get; set; }
+    public int Kcal { get; set; }
+    public int ProteinG { get; set; }
+    public int CarbsG { get; set; }
+    public int FatG { get; set; }
+    public decimal WeightKg { get; set; }
+    public string Note { get; set; } = "";
+}
