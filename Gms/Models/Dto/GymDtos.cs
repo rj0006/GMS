@@ -49,6 +49,11 @@ public class MemberSaveRequest
     [StringLength(500)]
     public string? Notes { get; set; }
 
+    public long? TrainerId { get; set; }
+
+    [RegularExpression("^(FAT_LOSS|MUSCLE_GAIN|STRENGTH|GENERAL_FITNESS)$", ErrorMessage = "Select the goal.")]
+    public string? Goal { get; set; }
+
     public bool IsActive { get; set; } = true;
 }
 
@@ -117,6 +122,7 @@ public class MemberListItem
     public DateOnly? EndDate { get; init; }
     public string Status { get; init; } = "NONE";
     public decimal Due { get; init; }
+    public string? TrainerName { get; init; }
 }
 
 public class MemberDetail
@@ -131,6 +137,8 @@ public class MemberDetail
     public string? Notes { get; init; }
     public DateOnly JoinDate { get; init; }
     public bool IsActive { get; init; }
+    public long? TrainerId { get; init; }
+    public string? Goal { get; init; }
 }
 
 public class MembershipRow

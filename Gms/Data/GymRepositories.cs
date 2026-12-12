@@ -90,6 +90,7 @@ public class MemberRepository(IDbSession db)
                              WHERE ms.tenant_id = m.tenant_id AND ms.member_id = m.id AND ms.status = 'ACTIVE'), 0)
                  - coalesce((SELECT sum(pay.amount) FROM payment pay
                              WHERE pay.tenant_id = m.tenant_id AND pay.member_id = m.id AND NOT pay.is_cancelled), 0) AS due) bal ON true
+        LEFT JOIN staff tr ON tr.tenant_id = m.tenant_id AND tr.id = m.trainer_id
         """;
 
     // The filter text is chosen from this list only; user text never reaches the SQL.
@@ -102,24 +103,24 @@ public class MemberRepository(IDbSession db)
         _ => ""
     };
 
-    public Task<PagedResponse<MemberListItem>> ListAsync(long tenantId, PagedRequest req, string? status, DateOnly today) =>
+    public Task<PagedResponse<MemberListItem>> ListAsync(long tenantId, PagedRequest req, string? status, long? trainerId, DateOnly today) =>
         db.QueryPagedAsync<MemberListItem>(
             select: """
-                m.id, m.member_no, m.name, m.mobile, m.is_active, cur.plan_name, cur.end_date, bal.due,
+                m.id, m.member_no, m.name, m.mobile, m.is_active, cur.plan_name, cur.end_date, bal.due, tr.name AS trainer_name,
                 CASE WHEN cur.id IS NULL THEN 'NONE' WHEN cur.end_date < @Today THEN 'EXPIRED' ELSE 'ACTIVE' END AS status
                 """,
             from: From,
-            baseWhere: "m.tenant_id = @TenantId " + StatusFilter(status),
+            baseWhere: "m.tenant_id = @TenantId AND (@TrainerId::bigint IS NULL OR m.trainer_id = @TrainerId) " + StatusFilter(status),
             searchWhere: "@Search::text IS NULL OR m.name ILIKE @Search OR m.mobile ILIKE @Search OR m.member_no::text ILIKE @Search",
             orderBy: req.OrderBy(SortColumns, "m.member_no DESC") + ", m.id",
-            req, new { TenantId = tenantId, Today = today, Soon = today.AddDays(7) });
+            req, new { TenantId = tenantId, TrainerId = trainerId, Today = today, Soon = today.AddDays(7) });
 
     public async Task<MemberDetail?> GetAsync(long tenantId, long id)
     {
         var cn = await db.GetConnectionAsync();
         return await cn.QuerySingleOrDefaultAsync<MemberDetail>(
             """
-            SELECT id, member_no, name, mobile, gender, birth_date, email, notes, join_date, is_active
+            SELECT id, member_no, name, mobile, gender, birth_date, email, notes, join_date, is_active, trainer_id, goal
             FROM member WHERE tenant_id = @TenantId AND id = @Id
             """,
             new { TenantId = tenantId, Id = id }, db.Transaction);
@@ -133,20 +134,36 @@ public class MemberRepository(IDbSession db)
             new { TenantId = tenantId, Mobile = mobile, ExceptId = exceptId }, db.Transaction);
     }
 
+    public async Task<bool> TrainerExistsAsync(long tenantId, long staffId)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM staff WHERE tenant_id = @TenantId AND id = @StaffId AND designation = 'Trainer' AND is_active)",
+            new { TenantId = tenantId, StaffId = staffId }, db.Transaction);
+    }
+
+    public async Task<IEnumerable<UserOptionRow>> TrainerOptionsAsync(long tenantId)
+    {
+        var cn = await db.GetConnectionAsync();
+        return await cn.QueryAsync<UserOptionRow>(
+            "SELECT id, name FROM staff WHERE tenant_id = @TenantId AND designation = 'Trainer' AND is_active ORDER BY name",
+            new { TenantId = tenantId }, db.Transaction);
+    }
+
     public async Task<long> InsertAsync(long tenantId, MemberSaveRequest req, DateOnly joinDate, long byUserId)
     {
         var cn = await db.GetConnectionAsync();
         return await cn.ExecuteScalarAsync<long>(
             """
-            INSERT INTO member (tenant_id, member_no, name, mobile, gender, birth_date, email, notes, join_date, is_active, created_by)
-            VALUES (@TenantId, next_member_no(), @Name, @Mobile, @Gender, @BirthDate, @Email, @Notes, @JoinDate, @IsActive, @ByUserId)
+            INSERT INTO member (tenant_id, member_no, name, mobile, gender, birth_date, email, notes, trainer_id, goal, join_date, is_active, created_by)
+            VALUES (@TenantId, next_member_no(), @Name, @Mobile, @Gender, @BirthDate, @Email, @Notes, @TrainerId, @Goal, @JoinDate, @IsActive, @ByUserId)
             RETURNING id
             """,
             new
             {
                 TenantId = tenantId, Name = req.Name.Trim(), req.Mobile, req.Gender, req.BirthDate,
-                Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim(), req.Notes, JoinDate = joinDate,
-                req.IsActive, ByUserId = byUserId
+                Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim(), req.Notes, req.TrainerId, req.Goal,
+                JoinDate = joinDate, req.IsActive, ByUserId = byUserId
             }, db.Transaction);
     }
 
@@ -157,13 +174,14 @@ public class MemberRepository(IDbSession db)
             """
             UPDATE member
                SET name = @Name, mobile = @Mobile, gender = @Gender, birth_date = @BirthDate, email = @Email,
-                   notes = @Notes, is_active = @IsActive, modified_by = @ByUserId, modified_at = now()
+                   notes = @Notes, trainer_id = @TrainerId, goal = @Goal, is_active = @IsActive, modified_by = @ByUserId, modified_at = now()
              WHERE tenant_id = @TenantId AND id = @Id
             """,
             new
             {
                 TenantId = tenantId, Id = id, Name = req.Name.Trim(), req.Mobile, req.Gender, req.BirthDate,
-                Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim(), req.Notes, req.IsActive, ByUserId = byUserId
+                Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim(), req.Notes, req.TrainerId, req.Goal,
+                req.IsActive, ByUserId = byUserId
             }, db.Transaction);
     }
 

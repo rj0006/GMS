@@ -32,6 +32,7 @@
             <option value="EXPIRED">Expired</option>
             <option value="DUE">Has dues</option>
         </select>
+        <select id="mem_trainer_filter" class="form-select" aria-label="Trainer" style="width:auto"><option value="">All trainers</option></select>
     </div>
 </div>
 <div id="mem_list"></div>
@@ -49,6 +50,9 @@
                         <select id="mem_gender" name="gender" class="form-select"><option value="">-</option><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></div>
                     <div class="col-6 col-md-3"><label for="mem_birth" class="form-label">Date of birth</label><input id="mem_birth" name="birthDate" type="date" class="form-control" /></div>
                     <div class="col-12 col-md-6"><label for="mem_email" class="form-label">Email</label><input id="mem_email" name="email" type="email" class="form-control" maxlength="200" /></div>
+                    <div class="col-12 col-md-6"><label for="mem_trainer" class="form-label">Trainer</label><select id="mem_trainer" name="trainerId" data-type="number" class="form-select"></select></div>
+                    <div class="col-12 col-md-6"><label for="mem_goal" class="form-label">Goal</label>
+                        <select id="mem_goal" name="goal" class="form-select"><option value="">Not set</option><option value="FAT_LOSS">Fat loss</option><option value="MUSCLE_GAIN">Muscle gain</option><option value="STRENGTH">Strength</option><option value="GENERAL_FITNESS">General fitness</option></select></div>
                     <div class="col-12"><label for="mem_notes" class="form-label">Notes</label><input id="mem_notes" name="notes" class="form-control" maxlength="500" /></div>
                     <div class="col-12 d-none" id="mem_activeBox"><div class="form-check form-switch"><input id="mem_active" name="isActive" type="checkbox" class="form-check-input" role="switch" /><label for="mem_active" class="form-check-label">Active</label></div></div>
                 </div>
@@ -114,12 +118,13 @@
 
             const list = TG.list({
                 container: '#mem_list', url: '/api/members', searchInput: '#mem_search', sortBy: 'memberNo', sortDir: 'desc',
-                params: () => ({ status: $('mem_status').value }),
+                params: () => ({ status: $('mem_status').value, trainerId: $('mem_trainer_filter').value }),
                 cardTitle: r => `<a href="#" data-his="${r.id}">${TG.esc(r.name)}</a>`,
                 columns: [
                     { key: 'memberNo', title: 'No.', sortable: true, card: false },
                     { key: 'name', title: 'Member', sortable: true, card: false, render: r => `<a href="#" data-his="${r.id}" class="fw-medium">${TG.esc(r.name)}</a>${r.isActive ? '' : ' <span class="tg-badge tg-soft-danger">Inactive</span>'}<div class="small text-muted">${TG.esc(r.mobile)}</div>` },
                     { key: 'planName', title: 'Plan', render: r => TG.esc(r.planName || '') },
+                    { key: 'trainerName', title: 'Trainer', render: r => TG.esc(r.trainerName || '') },
                     { key: 'endDate', title: 'Ends on', sortable: true, render: r => r.endDate ? TG.formatDate(r.endDate) : '' },
                     { key: 'status', title: 'Status', render: statusBadge },
                     { key: 'due', title: 'Due', sortable: true, className: 'text-end', render: r => r.due > 0 ? `<span class="text-danger fw-medium">${TG.formatINR(r.due)}</span>` : '' }
@@ -134,6 +139,14 @@
                 }
             });
             $('mem_status').addEventListener('change', () => list.reload());
+            $('mem_trainer_filter').addEventListener('change', () => list.reload());
+
+            let trainers = [];
+            const trainersLoaded = TG.api('/api/members/trainer-options').then(r => {
+                trainers = r.data || [];
+                $('mem_trainer_filter').insertAdjacentHTML('beforeend', trainers.map(t => `<option value="${t.id}">${TG.esc(t.name)}</option>`).join(''));
+                $('mem_trainer').innerHTML = '<option value="">Not assigned</option>' + trainers.map(t => `<option value="${t.id}">${TG.esc(t.name)}</option>`).join('');
+            });
 
             // ---- add / edit member ----
             const memForm = $('mem_form'), memModal = new bootstrap.Modal($('mem_modal'));
@@ -143,6 +156,7 @@
                 $('mem_title').textContent = id ? 'Edit member' : 'Add member';
                 $('mem_planSection').classList.toggle('d-none', !!id);
                 $('mem_activeBox').classList.toggle('d-none', !id);
+                await trainersLoaded;
                 let data = { isActive: true };
                 if (id) {
                     const r = await TG.api(`/api/members/${id}`);

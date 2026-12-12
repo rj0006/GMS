@@ -48,6 +48,8 @@ public class MemberService(IDbSession db, MemberRepository members, PlanReposito
             return ApiResponse.Fail<long>("A member with this mobile number already exists.");
         if (req.PlanId == null && req.AmountPaid > 0)
             return ApiResponse.Fail<long>("Select a plan to take a payment.");
+        if (req.TrainerId != null && !await members.TrainerExistsAsync(me.TenantId, req.TrainerId.Value))
+            return ApiResponse.Fail<long>("Select a trainer from the list.");
 
         var start = req.StartDate ?? Today;
         var memberId = await members.InsertAsync(me.TenantId, req, start, me.UserId);
@@ -68,6 +70,8 @@ public class MemberService(IDbSession db, MemberRepository members, PlanReposito
             return ApiResponse.Fail("Member not found.");
         if (await members.MobileExistsAsync(me.TenantId, req.Mobile, id))
             return ApiResponse.Fail("A member with this mobile number already exists.");
+        if (req.TrainerId != null && !await members.TrainerExistsAsync(me.TenantId, req.TrainerId.Value))
+            return ApiResponse.Fail("Select a trainer from the list.");
 
         await members.UpdateAsync(me.TenantId, id, req, me.UserId);
         await db.CommitAsync();

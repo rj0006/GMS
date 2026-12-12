@@ -42,8 +42,12 @@ public class MembersApiController(
 {
     [HttpGet]
     [CheckPermission(Modules.Members, PermissionAction.View)]
-    public async Task<IActionResult> List([FromQuery] PagedRequest req, [FromQuery] string? status) =>
-        Ok(ApiResponse.Ok(await members.ListAsync(me.TenantId, req, status, TenantClock.Today(me.TimeZone))));
+    public async Task<IActionResult> List([FromQuery] PagedRequest req, [FromQuery] string? status, [FromQuery] long? trainerId) =>
+        Ok(ApiResponse.Ok(await members.ListAsync(me.TenantId, req, status, trainerId, TenantClock.Today(me.TimeZone))));
+
+    [HttpGet("trainer-options")]
+    [CheckPermission(Modules.Members, PermissionAction.View)]
+    public async Task<IActionResult> TrainerOptions() => Ok(ApiResponse.Ok(await members.TrainerOptionsAsync(me.TenantId)));
 
     // Search-as-you-type for TG.autoComplete.
     [HttpGet("search")]
