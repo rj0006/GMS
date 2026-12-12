@@ -114,3 +114,54 @@ public class EquipmentApiController(EquipmentRepository equipment, EquipmentServ
     [CheckPermission(Modules.Equipment, PermissionAction.Edit)]
     public async Task<IActionResult> Update(long id, EquipmentSaveRequest req) => Reply(await service.SaveAsync(id, req));
 }
+
+[Route("api/leads")]
+public class LeadsApiController(LeadRepository leads, LeadService service, PermissionService permissions, ICurrentUser me) : ApiControllerBase
+{
+    [HttpGet]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> List([FromQuery] PagedRequest req, [FromQuery] string? view) =>
+        Ok(ApiResponse.Ok(await leads.ListAsync(me.TenantId, req, view, TenantClock.Today(me.TimeZone), me.TimeZone)));
+
+    [HttpGet("summary")]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> Summary([FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate) =>
+        Ok(ApiResponse.Ok(await leads.SummaryAsync(me.TenantId, fromDate, toDate, me.TimeZone)));
+
+    [HttpGet("staff-options")]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> StaffOptions() => Ok(ApiResponse.Ok(await leads.StaffOptionsAsync(me.TenantId)));
+
+    [HttpGet("{id:long}")]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> Get(long id)
+    {
+        var lead = await leads.GetAsync(me.TenantId, id);
+        return lead == null ? NotFoundReply("Lead not found.") : Ok(ApiResponse.Ok(lead));
+    }
+
+    [HttpGet("{id:long}/activity")]
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public async Task<IActionResult> Activity(long id) => Ok(ApiResponse.Ok(await leads.ActivityAsync(me.TenantId, id)));
+
+    [HttpPost]
+    [CheckPermission(Modules.Leads, PermissionAction.Add)]
+    public async Task<IActionResult> Add(LeadSaveRequest req) => Reply(await service.SaveAsync(null, req));
+
+    [HttpPut("{id:long}")]
+    [CheckPermission(Modules.Leads, PermissionAction.Edit)]
+    public async Task<IActionResult> Update(long id, LeadSaveRequest req) => Reply(await service.SaveAsync(id, req));
+
+    [HttpPost("{id:long}/follow-up")]
+    [CheckPermission(Modules.Leads, PermissionAction.Edit)]
+    public async Task<IActionResult> FollowUp(long id, LeadFollowUpRequest req) => Reply(await service.FollowUpAsync(id, req));
+
+    [HttpPost("{id:long}/convert")]
+    [CheckPermission(Modules.Leads, PermissionAction.Edit)]
+    public async Task<IActionResult> Convert(long id, LeadConvertRequest req)
+    {
+        if (!await permissions.HasAsync(Modules.Members, PermissionAction.Add))
+            return StatusCode(403, ApiResponse.Fail("You do not have permission to add members."));
+        return await WithSqlRules(async () => Reply(await service.ConvertAsync(id, req)));
+    }
+}

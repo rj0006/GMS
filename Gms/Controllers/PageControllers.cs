@@ -79,6 +79,16 @@ public class StaffController : Controller
     }
 }
 
+public class LeadsController : Controller
+{
+    [CheckPermission(Modules.Leads, PermissionAction.View)]
+    public IActionResult Index()
+    {
+        ViewData["Title"] = "Leads";
+        return View();
+    }
+}
+
 public class EquipmentController : Controller
 {
     [CheckPermission(Modules.Equipment, PermissionAction.View)]

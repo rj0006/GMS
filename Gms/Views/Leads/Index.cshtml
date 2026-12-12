@@ -1,0 +1,238 @@
+@using Gms.Infrastructure.Auth
+@inject Gms.Services.PermissionService Perm
+@{
+    var canAdd = await Perm.HasAsync(Modules.Leads, PermissionAction.Add);
+    var canEdit = await Perm.HasAsync(Modules.Leads, PermissionAction.Edit);
+    var canConvert = canEdit && await Perm.HasAsync(Modules.Members, PermissionAction.Add);
+}
+<div class="tg-page-header">
+    <div>
+        <h1 class="tg-page-title">Leads</h1>
+        <p class="tg-page-subtitle">Enquiries, follow-ups and new members.</p>
+    </div>
+    <div class="tg-page-actions">
+        <button id="ld_summary_btn" type="button" class="btn btn-light"><i class="bi bi-bar-chart me-1"></i>By sales person</button>
+        @if (canAdd)
+        {
+            <button id="ld_add" type="button" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add lead</button>
+        }
+    </div>
+</div>
+
+<div id="ld_summary" class="tg-card mb-3 d-none">
+    <div class="tg-card-body">
+        <div class="tg-table-wrap">
+            <table class="table table-sm align-middle mb-0 tg-table">
+                <thead><tr><th>Sales person</th><th class="text-end">Leads</th><th class="text-end">Open</th><th class="text-end">Joined</th><th class="text-end">Lost</th><th class="text-end">Conversion</th></tr></thead>
+                <tbody id="ld_summary_body"></tbody>
+            </table>
+        </div>
+        <div class="form-text">Leads created in the selected dates.</div>
+    </div>
+</div>
+
+<div class="tg-toolbar">
+    <div class="tg-toolbar-left">
+        <div class="tg-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ld_search" type="search" class="form-control" placeholder="Search name or mobile…" aria-label="Search" />
+        </div>
+        <select id="ld_view" class="form-select" aria-label="Show">
+            <option value="OPEN">Open leads</option>
+            <option value="DUE">Follow-up due</option>
+            <option value="WON">Joined</option>
+            <option value="LOST">Lost</option>
+            <option value="ALL">All</option>
+        </select>
+        <input id="ld_from" type="date" class="form-control" aria-label="From date" />
+        <input id="ld_to" type="date" class="form-control" aria-label="To date" />
+    </div>
+</div>
+<div id="ld_list"></div>
+
+<div class="modal fade" id="ld_modal" tabindex="-1" aria-labelledby="ld_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="ld_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="ld_title">Add lead</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><fieldset id="ld_fieldset"><div class="row g-3">
+                <div class="col-12 col-md-6"><label for="ld_name" class="form-label">Name *</label><input id="ld_name" name="name" class="form-control" maxlength="100" required /></div>
+                <div class="col-12 col-md-6"><label for="ld_mobile" class="form-label">Mobile *</label><input id="ld_mobile" name="mobile" class="form-control" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" required /></div>
+                <div class="col-12 col-md-6"><label for="ld_source" class="form-label">Source</label>
+                    <select id="ld_source" name="source" class="form-select"><option value="WALK_IN">Walk-in</option><option value="PHONE">Phone</option><option value="REFERRAL">Referral</option><option value="SOCIAL">Social media</option><option value="WEBSITE">Website</option><option value="OTHER">Other</option></select></div>
+                <div class="col-12 col-md-6"><label for="ld_follow" class="form-label">Follow up on</label><input id="ld_follow" name="followUpOn" type="date" class="form-control" /></div>
+                <div class="col-12 col-md-6"><label for="ld_email" class="form-label">Email</label><input id="ld_email" name="email" type="email" class="form-control" maxlength="200" /></div>
+                <div class="col-12 col-md-6"><label for="ld_assigned" class="form-label">Sales person</label><select id="ld_assigned" name="assignedTo" data-type="number" class="form-select"></select></div>
+                <div class="col-12"><label for="ld_notes" class="form-label">Notes</label><input id="ld_notes" name="notes" class="form-control" maxlength="500" placeholder="Goal, interest, budget…" /></div>
+            </div></fieldset></div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="ld_save" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="fu_modal" tabindex="-1" aria-labelledby="fu_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="fu_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="fu_title">Follow-up</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12"><label for="fu_note" class="form-label">What happened? *</label><input id="fu_note" name="note" class="form-control" maxlength="500" required /></div>
+                    <div class="col-12 col-md-6"><label for="fu_status" class="form-label">Status</label>
+                        <select id="fu_status" name="status" class="form-select"><option value="CONTACTED">Contacted</option><option value="TRIAL">Trial visit booked</option><option value="LOST">Not interested</option></select></div>
+                    <div class="col-12 col-md-6 d-none" id="fu_trial_box"><label for="fu_trial" class="form-label">Trial visit on *</label><input id="fu_trial" name="trialOn" type="date" class="form-control" /></div>
+                    <div class="col-12 col-md-6" id="fu_next_box"><label for="fu_next" class="form-label">Next follow-up *</label><input id="fu_next" name="followUpOn" type="date" class="form-control" /></div>
+                </div>
+                <div id="fu_history" class="mt-3 small"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="fu_save" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="cv_modal" tabindex="-1" aria-labelledby="cv_title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="cv_form" novalidate>
+            <div class="modal-header"><h5 class="modal-title" id="cv_title">Make a member</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><div class="row g-3" id="cv_fields"></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button><button id="cv_save" type="submit" class="btn btn-primary">Make member</button></div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>window.leadsPage = { canAdd: @Json.Serialize(canAdd), canEdit: @Json.Serialize(canEdit), canConvert: @Json.Serialize(canConvert) };</script>
+    <script>
+        (function () {
+            'use strict';
+            const { canEdit, canConvert } = window.leadsPage;
+            const $ = id => document.getElementById(id);
+            const OPEN = ['NEW', 'CONTACTED', 'TRIAL'];
+            const STATUS = { NEW: ['New', 'info'], CONTACTED: ['Contacted', 'primary'], TRIAL: ['Trial', 'warning'], WON: ['Joined', 'success'], LOST: ['Lost', 'danger'] };
+            const SOURCE = { WALK_IN: 'Walk-in', PHONE: 'Phone', REFERRAL: 'Referral', SOCIAL: 'Social media', WEBSITE: 'Website', OTHER: 'Other' };
+            const badge = s => `<span class="tg-badge tg-soft-${STATUS[s][1]}">${STATUS[s][0]}</span>`;
+            const today = TG.today();
+            const tomorrow = () => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+
+            TG.dateRange($('ld_from'), $('ld_to'));
+            const list = TG.list({
+                container: '#ld_list', url: '/api/leads', searchInput: '#ld_search', fromDate: '#ld_from', toDate: '#ld_to',
+                params: () => ({ view: $('ld_view').value }), sortBy: 'followUpOn',
+                cardTitle: r => TG.esc(r.name),
+                columns: [
+                    { key: 'name', title: 'Lead', sortable: true, card: false, render: r => `${TG.esc(r.name)}<div class="small text-muted">${TG.esc(r.mobile)}</div>` },
+                    { key: 'source', title: 'Source', render: r => SOURCE[r.source] || '' },
+                    { key: 'status', title: 'Status', sortable: true, render: r => badge(r.status) },
+                    { key: 'followUpOn', title: 'Follow up', sortable: true, render: r => !r.followUpOn ? '' :
+                        (OPEN.includes(r.status) && r.followUpOn <= today ? `<span class="text-danger fw-semibold">${TG.formatDate(r.followUpOn)}</span>` : TG.formatDate(r.followUpOn)) },
+                    { key: 'assignedName', title: 'Sales person', sortable: true, render: r => TG.esc(r.assignedName || '') },
+                    { key: 'createdAt', title: 'Added', sortable: true, render: r => TG.formatDate(r.createdAt) }
+                ],
+                actions: r => {
+                    const open = OPEN.includes(r.status);
+                    return (canEdit && open ? `<button type="button" class="btn btn-light btn-sm" data-fu="${r.id}"><i class="bi bi-telephone"></i> Follow up</button> ` : '') +
+                        (canConvert && open ? `<button type="button" class="btn btn-primary btn-sm" data-cv="${r.id}" data-name="${TG.esc(r.name)}"><i class="bi bi-person-check"></i> Make member</button> ` : '') +
+                        `<button type="button" class="btn btn-light btn-sm" data-ed="${r.id}"><i class="bi ${canEdit ? 'bi-pencil' : 'bi-eye'}"></i></button>`;
+                }
+            });
+            $('ld_view').addEventListener('change', () => list.reload());
+
+            // ---- summary ----
+            let summaryOpen = false;
+            async function loadSummary() {
+                const q = new URLSearchParams();
+                if ($('ld_from').value) q.set('fromDate', $('ld_from').value);
+                if ($('ld_to').value) q.set('toDate', $('ld_to').value);
+                const result = await TG.api('/api/leads/summary?' + q);
+                if (!result.success) { TG.notify(result); return; }
+                $('ld_summary_body').innerHTML = result.data.length ? result.data.map(r =>
+                    `<tr><td>${TG.esc(r.name)}</td><td class="text-end">${r.total}</td><td class="text-end">${r.open}</td><td class="text-end">${r.won}</td><td class="text-end">${r.lost}</td><td class="text-end fw-semibold">${r.total ? Math.round(r.won * 100 / r.total) : 0}%</td></tr>`).join('')
+                    : '<tr><td colspan="6" class="tg-empty">No leads in these dates.</td></tr>';
+            }
+            $('ld_summary_btn').addEventListener('click', () => { summaryOpen = !summaryOpen; $('ld_summary').classList.toggle('d-none', !summaryOpen); if (summaryOpen) loadSummary(); });
+            [$('ld_from'), $('ld_to')].forEach(i => i.addEventListener('change', () => { if (summaryOpen) loadSummary(); }));
+
+            // ---- add / edit ----
+            const form = $('ld_form'), modal = new bootstrap.Modal($('ld_modal'));
+            let editing = null;
+            async function openLead(id) {
+                editing = id;
+                const staff = (await TG.api('/api/leads/staff-options')).data || [];
+                $('ld_assigned').innerHTML = '<option value="">Me / not assigned</option>' + staff.map(s => `<option value="${s.id}">${TG.esc(s.name)}</option>`).join('');
+                let data = { source: 'WALK_IN', followUpOn: tomorrow() };
+                if (id) {
+                    const r = await TG.api(`/api/leads/${id}`);
+                    if (!r.success) { TG.notify(r); return; }
+                    data = r.data;
+                }
+                $('ld_title').textContent = id ? (canEdit ? 'Edit lead' : 'Lead') : 'Add lead';
+                TG.fillForm(form, data);
+                $('ld_fieldset').disabled = !canEdit;
+                $('ld_save').classList.toggle('d-none', !canEdit);
+                modal.show();
+            }
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('ld_save'), async () => {
+                    const body = TG.readForm(form);
+                    const result = editing ? await TG.api(`/api/leads/${editing}`, { method: 'PUT', body }) : await TG.api('/api/leads', { method: 'POST', body });
+                    if (TG.notify(result)) { modal.hide(); list.reload(); }
+                });
+            });
+            const add = $('ld_add');
+            if (add) add.addEventListener('click', () => openLead(null));
+
+            // ---- follow-up ----
+            const fuForm = $('fu_form'), fuModal = new bootstrap.Modal($('fu_modal'));
+            let followId = null;
+            const syncFollow = () => {
+                const status = $('fu_status').value;
+                $('fu_trial_box').classList.toggle('d-none', status !== 'TRIAL');
+                $('fu_next_box').classList.toggle('d-none', status === 'LOST');
+            };
+            $('fu_status').addEventListener('change', syncFollow);
+            async function openFollow(id) {
+                followId = id;
+                const [lead, activity] = await Promise.all([TG.api(`/api/leads/${id}`), TG.api(`/api/leads/${id}/activity`)]);
+                if (!lead.success) { TG.notify(lead); return; }
+                $('fu_title').textContent = `${lead.data.name} · ${lead.data.mobile}`;
+                TG.fillForm(fuForm, { note: '', status: 'CONTACTED', trialOn: lead.data.trialOn, followUpOn: tomorrow() });
+                syncFollow();
+                $('fu_history').innerHTML = (activity.data || []).length
+                    ? '<div class="fw-semibold mb-1">History</div>' + activity.data.map(a =>
+                        `<div class="border-top py-1">${badge(a.status)} ${TG.esc(a.note)}<div class="text-muted">${TG.formatDateTime(a.createdAt)}${a.byName ? ' · ' + TG.esc(a.byName) : ''}${a.followUpOn ? ' · next ' + TG.formatDate(a.followUpOn) : ''}</div></div>`).join('')
+                    : '';
+                fuModal.show();
+            }
+            fuForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('fu_save'), async () => {
+                    const result = await TG.api(`/api/leads/${followId}/follow-up`, { method: 'POST', body: TG.readForm(fuForm) });
+                    if (TG.notify(result)) { fuModal.hide(); list.reload(); }
+                });
+            });
+
+            // ---- make member ----
+            const cvForm = $('cv_form'), cvModal = new bootstrap.Modal($('cv_modal'));
+            let convertId = null;
+            async function openConvert(id, name) {
+                convertId = id;
+                $('cv_title').textContent = 'Make ' + name + ' a member';
+                await TG.planFields($('cv_fields'), { required: true, withStart: false });
+                cvModal.show();
+            }
+            cvForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                await TG.busy($('cv_save'), async () => {
+                    const result = await TG.api(`/api/leads/${convertId}/convert`, { method: 'POST', body: TG.readForm(cvForm) });
+                    if (TG.notify(result)) { cvModal.hide(); list.reload(); }
+                });
+            });
+
+            $('ld_list').addEventListener('click', e => {
+                const fu = e.target.closest('[data-fu]'), cv = e.target.closest('[data-cv]'), ed = e.target.closest('[data-ed]');
+                if (fu) openFollow(Number(fu.dataset.fu));
+                else if (cv) openConvert(Number(cv.dataset.cv), cv.dataset.name);
+                else if (ed) openLead(Number(ed.dataset.ed));
+            });
+        })();
+    </script>
+}

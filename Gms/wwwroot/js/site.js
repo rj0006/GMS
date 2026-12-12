@@ -207,6 +207,29 @@
         });
     }
 
+    // Plan, discount, paid now and mode fields with the fee shown; used by add member, renew and convert lead.
+    TG.planFields = async function (box, { required = false, withStart = true } = {}) {
+        const plans = (await TG.api('/api/plans/options')).data || [];
+        const money = (name, label) => `<div class="col-6"><label class="form-label">${label}</label><input name="${name}" type="number" min="0" step="0.01" data-type="number" class="form-control" value="0"></div>`;
+        box.innerHTML = `
+            <div class="col-12"><label class="form-label">Plan${required ? ' *' : ''}</label>
+                <select name="planId" data-type="number" class="form-select"${required ? ' required' : ''}><option value="">${required ? 'Select plan…' : 'No plan now'}</option>
+                ${plans.map(p => `<option value="${p.id}" data-price="${p.price}">${TG.esc(p.name)} · ${p.durationDays} days · ${TG.formatINR(p.price)}</option>`).join('')}</select></div>
+            ${withStart ? '<div class="col-12"><label class="form-label">Start date</label><input name="startDate" type="date" class="form-control"><div class="form-text">Leave empty to start today, or after the current plan ends.</div></div>' : ''}
+            ${money('discount', 'Discount')}${money('amountPaid', 'Paid now')}
+            <div class="col-6"><label class="form-label">Mode</label><select name="mode" class="form-select"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></div>
+            <div class="col-6"><label class="form-label">Reference no.</label><input name="referenceNo" class="form-control" maxlength="100"></div>
+            <div class="col-12"><div class="small text-muted" data-net></div></div>`;
+        const sel = box.querySelector('[name=planId]'), disc = box.querySelector('[name=discount]'), paid = box.querySelector('[name=amountPaid]'), out = box.querySelector('[data-net]');
+        const calc = () => {
+            const price = Number(sel.selectedOptions[0]?.dataset.price || 0), net = Math.max(0, price - Number(disc.value || 0));
+            out.textContent = price ? `Fee to pay: ${TG.formatINR(net)}` : '';
+            paid.value = net;
+        };
+        sel.addEventListener('change', calc);
+        disc.addEventListener('input', calc);
+    };
+
     // forms
     // Reads named inputs into an object. Checkbox → bool, number → number, blank → null.
     TG.readForm = function (form) {

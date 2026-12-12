@@ -33,6 +33,17 @@ public class MemberService(IDbSession db, MemberRepository members, PlanReposito
 
     public async Task<ApiResponse<long>> JoinAsync(MemberJoinRequest req)
     {
+        var result = await AddWithoutCommitAsync(req);
+        if (!result.Success)
+            return result;
+
+        await db.CommitAsync();
+        return ApiResponse.Ok(result.Data, "Member added.");
+    }
+
+    // The caller commits, so a lead can be marked as won in the same transaction.
+    public async Task<ApiResponse<long>> AddWithoutCommitAsync(MemberJoinRequest req)
+    {
         if (await members.MobileExistsAsync(me.TenantId, req.Mobile, null))
             return ApiResponse.Fail<long>("A member with this mobile number already exists.");
         if (req.PlanId == null && req.AmountPaid > 0)
@@ -48,8 +59,7 @@ public class MemberService(IDbSession db, MemberRepository members, PlanReposito
                 return ApiResponse.Fail<long>(error);
         }
 
-        await db.CommitAsync();
-        return ApiResponse.Ok(memberId, "Member added.");
+        return ApiResponse.Ok(memberId);
     }
 
     public async Task<ApiResponse<object?>> UpdateAsync(long id, MemberSaveRequest req)

@@ -135,30 +135,6 @@
             });
             $('mem_status').addEventListener('change', () => list.reload());
 
-            // plan, discount, paid now and mode: shared by "add member" and "renew"
-            let plans = [];
-            const money = (name, label, min = 0) => `<div class="col-6"><label class="form-label">${label}</label><input name="${name}" type="number" min="${min}" step="0.01" data-type="number" class="form-control" value="0"></div>`;
-            const planFields = (prefix, withStart) => `
-                <div class="col-12"><label class="form-label">Plan${prefix === 'ren' ? ' *' : ''}</label>
-                    <select name="planId" data-type="number" class="form-select" ${prefix === 'ren' ? 'required' : ''}><option value="">${prefix === 'ren' ? 'Select plan…' : 'No plan now'}</option>
-                    ${plans.map(p => `<option value="${p.id}" data-price="${p.price}">${TG.esc(p.name)} · ${p.durationDays} days · ${TG.formatINR(p.price)}</option>`).join('')}</select></div>
-                <div class="col-12"><label class="form-label">Start date</label><input name="startDate" type="date" class="form-control"><div class="form-text">Leave empty to start today, or after the current plan ends.</div></div>
-                ${money('discount', 'Discount')}${money('amountPaid', 'Paid now')}
-                <div class="col-6"><label class="form-label">Mode</label><select name="mode" class="form-select"><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></div>
-                <div class="col-6"><label class="form-label">Reference no.</label><input name="referenceNo" class="form-control" maxlength="100"></div>
-                <div class="col-12"><div class="small text-muted" data-net></div></div>`;
-            const wireNet = box => {
-                const sel = box.querySelector('[name=planId]'), disc = box.querySelector('[name=discount]'), paid = box.querySelector('[name=amountPaid]'), out = box.querySelector('[data-net]');
-                const calc = (fillPaid) => {
-                    const price = Number(sel.selectedOptions[0]?.dataset.price || 0), net = Math.max(0, price - Number(disc.value || 0));
-                    out.textContent = price ? `Fee to pay: ${TG.formatINR(net)}` : '';
-                    if (fillPaid) paid.value = net;
-                };
-                sel.addEventListener('change', () => calc(true));
-                disc.addEventListener('input', () => calc(true));
-            };
-            const loadPlans = async () => { plans = (await TG.api('/api/plans/options')).data || []; };
-
             // ---- add / edit member ----
             const memForm = $('mem_form'), memModal = new bootstrap.Modal($('mem_modal'));
             let editing = null;
@@ -173,9 +149,7 @@
                     if (!r.success) { TG.notify(r); return; }
                     data = r.data;
                 } else {
-                    await loadPlans();
-                    $('mem_planFields').innerHTML = planFields('mem');
-                    wireNet($('mem_planFields'));
+                    await TG.planFields($('mem_planFields'));
                 }
                 TG.fillForm(memForm, data);
                 if (!id) { const f = $('mem_planFields'); f.querySelector('[name=discount]').value = 0; f.querySelector('[name=amountPaid]').value = 0; f.querySelector('[name=mode]').value = 'CASH'; }
@@ -198,10 +172,8 @@
             let renewing = null;
             async function openRenew(id, name) {
                 renewing = id;
-                await loadPlans();
                 $('ren_title').textContent = 'Plan for ' + name;
-                $('ren_fields').innerHTML = planFields('ren');
-                wireNet($('ren_fields'));
+                await TG.planFields($('ren_fields'), { required: true });
                 renModal.show();
             }
             renForm.addEventListener('submit', async e => {

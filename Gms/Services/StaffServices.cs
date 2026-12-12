@@ -156,3 +156,87 @@ public class EquipmentService(IDbSession db, EquipmentRepository equipment, ICur
         return ApiResponse.Ok(id.Value, "Equipment saved.");
     }
 }
+
+public class LeadService(IDbSession db, LeadRepository leads, MemberRepository members, MemberService memberService, StaffRepository staff, ICurrentUser me)
+{
+    private static bool IsOpen(string status) => LeadRules.OpenStatuses.Contains(status);
+
+    public async Task<ApiResponse<long>> SaveAsync(long? id, LeadSaveRequest req)
+    {
+        if (req.AssignedTo != null && !await leads.StaffExistsAsync(me.TenantId, req.AssignedTo.Value))
+            return ApiResponse.Fail<long>("The selected sales person was not found.");
+        if (await members.MobileExistsAsync(me.TenantId, req.Mobile, null))
+            return ApiResponse.Fail<long>("This person is already a member.");
+        if (await leads.OpenMobileExistsAsync(me.TenantId, req.Mobile, id))
+            return ApiResponse.Fail<long>("A lead with this mobile number is already open.");
+
+        if (id == null)
+        {
+            var assignedTo = req.AssignedTo ?? (await staff.GetByUserAsync(me.TenantId, me.UserId))?.Id;
+            id = await leads.InsertAsync(me.TenantId, req, assignedTo, me.UserId);
+        }
+        else
+        {
+            if (await leads.GetAsync(me.TenantId, id.Value) == null)
+                return ApiResponse.Fail<long>("Lead not found.");
+            await leads.UpdateAsync(me.TenantId, id.Value, req, me.UserId);
+        }
+
+        await db.CommitAsync();
+        return ApiResponse.Ok(id.Value, "Lead saved.");
+    }
+
+    public async Task<ApiResponse<object?>> FollowUpAsync(long id, LeadFollowUpRequest req)
+    {
+        var lead = await leads.GetAsync(me.TenantId, id);
+        if (lead == null)
+            return ApiResponse.Fail("Lead not found.");
+        if (!IsOpen(lead.Status))
+            return ApiResponse.Fail("This lead is closed.");
+
+        var today = TenantClock.Today(me.TimeZone);
+        DateOnly? followUpOn = req.FollowUpOn;
+        DateOnly? trialOn = null;
+        if (req.Status == "LOST")
+            followUpOn = null;
+        else
+        {
+            if (req.Status == "TRIAL")
+            {
+                if (req.TrialOn == null)
+                    return ApiResponse.Fail("Choose the trial visit date.");
+                trialOn = req.TrialOn;
+                followUpOn ??= trialOn;
+            }
+            if (followUpOn == null)
+                return ApiResponse.Fail("Choose the next follow-up date.");
+            if (followUpOn < today)
+                return ApiResponse.Fail("The follow-up date cannot be in the past.");
+        }
+
+        await leads.FollowUpAsync(me.TenantId, id, req, followUpOn, trialOn, me.UserId);
+        await db.CommitAsync();
+        return ApiResponse.Ok("Follow-up saved.");
+    }
+
+    public async Task<ApiResponse<long>> ConvertAsync(long id, LeadConvertRequest req)
+    {
+        var lead = await leads.GetAsync(me.TenantId, id);
+        if (lead == null)
+            return ApiResponse.Fail<long>("Lead not found.");
+        if (!IsOpen(lead.Status))
+            return ApiResponse.Fail<long>("This lead is closed.");
+
+        var joined = await memberService.AddWithoutCommitAsync(new MemberJoinRequest
+        {
+            Name = lead.Name, Mobile = lead.Mobile, Email = lead.Email, Notes = lead.Notes, PlanId = req.PlanId,
+            Discount = req.Discount, AmountPaid = req.AmountPaid, Mode = req.Mode, ReferenceNo = req.ReferenceNo
+        });
+        if (!joined.Success)
+            return joined;
+
+        await leads.MarkWonAsync(me.TenantId, id, joined.Data, me.UserId);
+        await db.CommitAsync();
+        return ApiResponse.Ok(joined.Data, "Member added from the lead.");
+    }
+}
