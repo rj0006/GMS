@@ -200,3 +200,101 @@ public class ExerciseRow
     public string Equipment { get; set; } = "";
     public bool Available { get; set; }
 }
+
+public class WorkoutSetRequest
+{
+    [Range(1, long.MaxValue, ErrorMessage = "Select the exercise.")]
+    public long ExerciseId { get; set; }
+
+    [Range(1, 50)]
+    public int SetNo { get; set; } = 1;
+
+    [Range(1, 500)]
+    public int? Reps { get; set; }
+
+    [Range(0, 1000)]
+    public decimal? WeightKg { get; set; }
+
+    [Range(1, 14400)]
+    public int? DurationSec { get; set; }
+}
+
+public class WorkoutLogRequest
+{
+    // Sent by the app so a retry after a weak network does not save the workout twice.
+    public Guid? ClientRef { get; set; }
+
+    public DateOnly? LoggedOn { get; set; }
+
+    [StringLength(100)]
+    public string? DayName { get; set; }
+
+    public long? PlanId { get; set; }
+
+    [Range(1, 600)]
+    public int? DurationMin { get; set; }
+
+    [StringLength(500)]
+    public string? Notes { get; set; }
+
+    [Required, MinLength(1, ErrorMessage = "Add at least one set."), MaxLength(300)]
+    public List<WorkoutSetRequest> Sets { get; set; } = [];
+}
+
+public class WorkoutLogRow
+{
+    public long Id { get; set; }
+    public DateOnly LoggedOn { get; set; }
+    public string? DayName { get; set; }
+    public int? DurationMin { get; set; }
+    public int SetCount { get; set; }
+    public decimal VolumeKg { get; set; }
+}
+
+public class WorkoutSetRow
+{
+    public long ExerciseId { get; set; }
+    public string ExerciseName { get; set; } = "";
+    public int SetNo { get; set; }
+    public int? Reps { get; set; }
+    public decimal? WeightKg { get; set; }
+    public int? DurationSec { get; set; }
+}
+
+public class WorkoutLogDetail
+{
+    public long Id { get; set; }
+    public DateOnly LoggedOn { get; set; }
+    public string? DayName { get; set; }
+    public int? DurationMin { get; set; }
+    public string? Notes { get; set; }
+    public List<WorkoutSetRow> Sets { get; set; } = [];
+}
+
+public class ExerciseHistoryRow
+{
+    public long WorkoutId { get; set; }
+    public DateOnly LoggedOn { get; set; }
+    public int SetNo { get; set; }
+    public int? Reps { get; set; }
+    public decimal? WeightKg { get; set; }
+    public int? DurationSec { get; set; }
+}
+
+public class PersonalRecordRow
+{
+    public long ExerciseId { get; set; }
+    public string ExerciseName { get; set; } = "";
+    public decimal BestWeightKg { get; set; }
+    public int BestWeightReps { get; set; }
+    public decimal BestEstimatedOneRepMax { get; set; }
+    public DateOnly AchievedOn { get; set; }
+}
+
+public class WeeklyVolumeRow
+{
+    public DateOnly WeekStart { get; set; }
+    public int Workouts { get; set; }
+    public int Sets { get; set; }
+    public decimal VolumeKg { get; set; }
+}

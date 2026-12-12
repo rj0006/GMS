@@ -237,3 +237,12 @@ public class WorkoutPlansApiController(
     public async Task<IActionResult> Archive(long id) =>
         await plans.ArchiveAsync(me.TenantId, me.UserId, id) ? Ok(ApiResponse.Ok("Plan removed.")) : NoPlan();
 }
+
+[Route("api/members/{memberId:long}/progress")]
+public class MemberProgressApiController(MemberProgressRepository progress, ICurrentUser me) : ApiControllerBase
+{
+    // Only what the member agreed to share in the app; the answer says when nothing is shared.
+    [HttpGet]
+    [CheckPermission(Modules.WorkoutPlans, PermissionAction.View)]
+    public async Task<IActionResult> Get(long memberId) => Ok(ApiResponse.Ok(await progress.GetAsync(me.TenantId, memberId)));
+}

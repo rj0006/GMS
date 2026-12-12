@@ -49,6 +49,8 @@ builder.Services.AddScoped<ClientTrackingRepository>();
 builder.Services.AddScoped<ExerciseRepository>();
 builder.Services.AddScoped<WorkoutPlanRepository>();
 builder.Services.AddScoped<ClientWorkoutRepository>();
+builder.Services.AddScoped<ClientWorkoutLogRepository>();
+builder.Services.AddScoped<MemberProgressRepository>();
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<LookupRepository>();
 builder.Services.AddScoped<ErrorLogRepository>();

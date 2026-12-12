@@ -203,3 +203,56 @@ public class ClientWorkoutPlansController(ClientWorkoutRepository plans, ClientW
     public async Task<IActionResult> Generate(ClientPlanGenerateRequest req) =>
         await WithSqlRules(async () => Reply(await service.GenerateAsync(req.TenantId)));
 }
+
+[Route("api/client/workouts")]
+public class ClientWorkoutsController(ClientWorkoutLogRepository logs, IClientDbSession db) : ClientApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] DateOnly? from, [FromQuery] DateOnly? to) =>
+        Ok(ApiResponse.Ok(await logs.ListAsync(from ?? ClientClock.Today().AddDays(-90), to ?? ClientClock.Today())));
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id)
+    {
+        var workout = await logs.GetAsync(id);
+        return workout == null ? NotFoundReply("Workout not found.") : Ok(ApiResponse.Ok(workout));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Save(WorkoutLogRequest req)
+    {
+        var day = req.LoggedOn ?? ClientClock.Today();
+        if (!ClientClock.IsValidDay(day))
+            return BadRequest(ApiResponse.Fail("Choose a date from the last year, not in the future."));
+        if (req.Sets.Any(s => s.Reps == null && s.DurationSec == null))
+            return BadRequest(ApiResponse.Fail("Each set needs reps or a time."));
+        if (!await logs.ExercisesExistAsync(req.Sets.Select(s => s.ExerciseId)))
+            return BadRequest(ApiResponse.Fail("A set has an exercise that does not exist."));
+
+        var (id, created) = await logs.InsertAsync(day, req);
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok(id, created ? "Workout saved." : "Workout was already saved."));
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await logs.DeleteAsync(id))
+            return NotFoundReply("Workout not found.");
+        await db.CommitAsync();
+        return Ok(ApiResponse.Ok("Deleted."));
+    }
+}
+
+[Route("api/client/progress")]
+public class ClientProgressController(ClientWorkoutLogRepository logs) : ClientApiControllerBase
+{
+    [HttpGet("exercise/{exerciseId:long}")]
+    public async Task<IActionResult> ExerciseHistory(long exerciseId) => Ok(ApiResponse.Ok(await logs.ExerciseHistoryAsync(exerciseId)));
+
+    [HttpGet("records")]
+    public async Task<IActionResult> Records() => Ok(ApiResponse.Ok(await logs.PersonalRecordsAsync()));
+
+    [HttpGet("volume")]
+    public async Task<IActionResult> Volume([FromQuery] int weeks = 12) => Ok(ApiResponse.Ok(await logs.WeeklyVolumeAsync(Math.Clamp(weeks, 1, 52))));
+}

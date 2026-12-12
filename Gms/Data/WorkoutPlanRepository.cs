@@ -72,3 +72,13 @@ public class ClientWorkoutRepository(IClientDbSession db)
         return json == null ? null : JsonDocument.Parse(json).RootElement.Clone();
     }
 }
+
+public class MemberProgressRepository(NpgsqlDataSource dataSource)
+{
+    public async Task<JsonElement> GetAsync(long tenantId, long memberId)
+    {
+        await using var cn = await dataSource.OpenConnectionAsync();
+        var json = await cn.ExecuteScalarAsync<string>("SELECT gym_member_progress(@TenantId, @MemberId)::text", new { TenantId = tenantId, MemberId = memberId });
+        return JsonDocument.Parse(json!).RootElement.Clone();
+    }
+}
