@@ -88,7 +88,7 @@ Proposal: a client is a **person**, not a gym row. The same person can leave one
 
 **Phase 2: Client app core (MVP)** (about 4-5 weeks)
 - `client` account, OTP login, link to member, client API (`/api/client/...`)
-- Onboarding, my gym, QR check-in, expiry and dues
+- Onboarding with health screening and risk level (section 9), my gym, QR check-in, expiry and dues
 - Measurements + charts, water, local reminders
 - Play Store internal testing, then a few members of one real gym
 
@@ -96,9 +96,10 @@ Proposal: a client is a **person**, not a gym row. The same person can leave one
 - Exercise library (about 150 exercises), templates, auto plan from gym equipment
 - Trainer web screen to assign/edit plans
 - Workout logging, history, PRs, progress
+- Exercise safety rules from injuries; trainer approval for yellow/red clients
 
 **Phase 4: Diet** (about 3 weeks)
-- Indian food list (about 200 items), kcal/protein targets, diet templates, meal log, meal reminders
+- Indian food list (about 200 items), kcal/protein targets, diet templates, meal log, meal reminders, diet rules for health conditions and allergies
 
 **Phase 5: Later**
 - Online payment (UPI gateway), renew from app
@@ -131,7 +132,31 @@ Proposal: a client is a **person**, not a gym row. The same person can leave one
 7. Food list + diet targets + diet plans -> meal logging.
 8. Phase 5 items one by one, as the first gyms ask.
 
-## 9. Risks
+## 9. Health screening and safety
+
+**Onboarding screening (PAR-Q style, in the app):**
+- Conditions checklist: BP, diabetes, thyroid, heart, asthma, PCOD, pregnancy, kidney, cholesterol.
+- Injuries: lower back, knee, shoulder, neck, wrist; old or current.
+- Medicines, food allergies, any restriction given by a doctor.
+
+**Auto risk level:**
+- **Green:** normal auto plan.
+- **Yellow** (for example knee pain, controlled BP): auto plan with safety rules + alert to the trainer.
+- **Red** (heart issue, pregnancy, current injury, uncontrolled BP or sugar): auto plan off, app shows "doctor clearance needed", trainer makes the plan by hand.
+
+**Rule engine:**
+- Exercise tags (knee load, back load, overhead, high impact) are used to swap or remove exercises for a client's injuries.
+- Diet rules: diabetes = low GI foods and carbs spread through the day; BP = low salt; kidney = protein cap as per doctor; thyroid / PCOD = notes for the trainer; allergens removed from food choices.
+
+**Trainer side:** dashboard flags yellow and red clients; trainer approves the plan and adds notes before the client sees it.
+
+**Consent and safety:** "not medical advice" note, clear consent, health data visible to the gym only with the client's permission (DPDP), and a "has your health changed?" reminder every 3 months.
+
+**Tables:** `client_health_profile` (risk level, doctor clearance, last reviewed), `client_condition`, `client_injury` (part, old/current), `client_allergy`; `exercise_tag`; `diet_rule`.
+
+**Phasing:** screening and risk level in Phase 2; exercise and diet rules in Phase 3-4.
+
+## 10. Risks
 
 - **Health data privacy:** DPDP Act needs clear consent; client must agree before a gym sees their data, and be able to delete their account.
 - **Medical safety:** show that plans are general guidance; ask about injuries and health issues in onboarding.

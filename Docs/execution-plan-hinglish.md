@@ -66,11 +66,11 @@ Sujhav: client ek **insaan** hai, sirf gym ki ek row nahi. Wo gym badle to bhi u
 
 **Phase 1: Gym web pura** (lagbhag 2-3 hafte) - default roles, staff + staff attendance (QR + manual), equipment, leads, member ko trainer.
 
-**Phase 2: Client app MVP** (lagbhag 4-5 hafte) - `client` account, OTP login, member se link, client API (`/api/client/...`), onboarding, mera gym, QR check-in, expiry/dues, measurements + chart, paani, local reminders. Pehle Play Store internal testing, fir ek real gym ke kuch members.
+**Phase 2: Client app MVP** (lagbhag 4-5 hafte) - `client` account, OTP login, member se link, client API (`/api/client/...`), onboarding + health screening aur risk level (section 9), mera gym, QR check-in, expiry/dues, measurements + chart, paani, local reminders. Pehle Play Store internal testing, fir ek real gym ke kuch members.
 
-**Phase 3: Workout** (lagbhag 3-4 hafte) - lagbhag 150 exercise ki library, templates, gym ki machines se auto plan, trainer ki web screen, app me workout log, history, PR.
+**Phase 3: Workout** (lagbhag 3-4 hafte) - lagbhag 150 exercise ki library, templates, gym ki machines se auto plan, trainer ki web screen, app me workout log, history, PR, injury ke hisaab se exercise rules, yellow/red client ke liye trainer approval.
 
-**Phase 4: Diet** (lagbhag 3 hafte) - lagbhag 200 Indian food items, kcal/protein target, diet template, meal log, meal reminder.
+**Phase 4: Diet** (lagbhag 3 hafte) - lagbhag 200 Indian food items, kcal/protein target, diet template, meal log, meal reminder, bimari aur allergy ke hisaab se diet rules.
 
 **Phase 5: Baad me** - online payment (UPI), app se renew, gym ke push notice, trainer notes, AI (plan suggestion, thali photo se estimate), WhatsApp/SMS, attendance se salary, PT package, sales commission, branches, platform admin, gyms se billing, bina gym wale users ke liye free version.
 
@@ -91,13 +91,37 @@ Sujhav: client ek **insaan** hai, sirf gym ki ek row nahi. Wo gym badle to bhi u
 1. Client account (section 3) par RJ ka OK.
 2. Phase 1: roles seed -> staff + staff attendance -> equipment -> leads -> member par trainer.
 3. Client tables + OTP login + client API, client data ke liye RLS.
-4. Flutter ka dhancha: login, onboarding, mera gym, check-in.
+4. Flutter ka dhancha: login, onboarding + health screening aur risk level (section 9), mera gym, check-in.
 5. Measurements, paani, reminders -> ek gym me pehla release.
 6. Exercise library + machine mapping + plan generator -> trainer screen -> workout log.
 7. Food list + diet target + diet plan -> meal log.
 8. Phase 5 ke kaam ek ek karke, jo gym maange.
 
-## 9. Dhyan rakhne wali baatein
+## 9. Health screening aur safety
+
+**Onboarding screening (PAR-Q jaisa, app me):**
+- Bimari checklist: BP, diabetes, thyroid, heart, asthma, PCOD, pregnancy, kidney, cholesterol.
+- Injury: lower back, knee, shoulder, neck, wrist; purani ya abhi ki.
+- Dawai, food allergy, doctor ne koi rok lagayi ho to wo.
+
+**Apne aap risk level:**
+- **Green:** normal auto plan.
+- **Yellow** (jaise knee pain, control me BP): auto plan safety rules ke saath + trainer ko alert.
+- **Red** (heart problem, pregnancy, abhi ki injury, control se bahar BP ya sugar): auto plan band, app me "doctor clearance chahiye", trainer haath se plan banayega.
+
+**Rule engine:**
+- Exercise par tags (knee load, back load, overhead, high impact) se injury ke hisaab se exercise badli ya hatayi jayegi.
+- Diet rules: diabetes = low GI khana aur carbs din bhar me baant ke; BP = kam namak; kidney = doctor ke hisaab se protein ki limit; thyroid / PCOD = trainer ke liye note; allergy wala khana list se hatega.
+
+**Trainer side:** dashboard par yellow aur red client flag honge; client ko plan dikhne se pehle trainer approve karega aur note daalega.
+
+**Consent aur safety:** "ye medical advice nahi hai" note, saaf consent, health data gym ko sirf client ki permission se dikhega (DPDP), aur har 3 mahine "health me koi badlav?" reminder.
+
+**Tables:** `client_health_profile` (risk level, doctor clearance, last review), `client_condition`, `client_injury` (body part, purani/abhi), `client_allergy`; `exercise_tag`; `diet_rule`.
+
+**Phase:** screening aur risk level Phase 2 me; exercise aur diet rules Phase 3-4 me.
+
+## 10. Dhyan rakhne wali baatein
 
 - **Health data privacy:** DPDP Act ke hisaab se saaf consent; client ki marzi ke bina gym data na dekhe; client apna account delete kar sake.
 - **Safety:** batana ki plan general guidance hai; onboarding me injury/bimari poochna.
