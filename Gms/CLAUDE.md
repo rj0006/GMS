@@ -1,6 +1,6 @@
-# GMS (Gym Management System) — project instructions
+# GMSJunction (Gym Management System) — project instructions
 
-GMS is a small, easy-to-use **multi-tenant SaaS Gym Management System**. It must work well on mobile, tablet and
+GMSJunction (code name GMS) is a small, easy-to-use **multi-tenant SaaS Gym Management System**. It must work well on mobile, tablet and
 desktop browsers, and later serve a Flutter app from the same API. Its base (login, tenant isolation, roles, menu,
 design system) is taken from the TransportGuru project, so both projects stay alike. Read this file before coding.
 
@@ -20,6 +20,8 @@ design system) is taken from the TransportGuru project, so both projects stay al
 12. **Control style:** all in `global.css` (same as TransportGuru).
 13. **Release mode:** until the owner says the first real gym is live, changes are pushed straight to `main` (no local copy, no branches). After that: work on a branch, test on a local copy first, then merge.
 14. **Smallest effective change.** Follow the existing style, naming and folder structure. Flag security, performance and data-integrity risks.
+
+**Product name:** set only in `appsettings.json` (`App:Name`, class `AppSettings`; views use `@App.Name`). Never type the name on a screen. Internal identifiers keep the old code name (namespace `Gms`, database role `gms_app`, cookie `GMS.Auth`, Data Protection application name, JWT issuer): changing them signs everyone out or breaks the database role. The logo files in `wwwroot/img` still come from the old project and must be replaced with the new brand.
 
 ## 2. Tech stack (fixed)
 

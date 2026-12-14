@@ -1,4 +1,4 @@
-# GMS: Gym Management System
+# GMSJunction: Gym Management System
 
 Multi-tenant gym management: members, plans, payments, attendance. ASP.NET Core 10 + PostgreSQL.
 
